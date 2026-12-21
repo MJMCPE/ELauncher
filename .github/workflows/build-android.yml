@@ -44,8 +44,10 @@ jobs:
 
       # 3. Install Android SDK
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
+        uses: android-actions/setup-android@v4
+        with:
+         packages: ''
+    
       - name: Install Android SDK packages
         run: |
           yes | sdkmanager --licenses || true
@@ -59,7 +61,7 @@ jobs:
       # 4. Configure Android NDK
       - name: Configure Android NDK
         run: |
-          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_SK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$ANDROID_SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
 
       # 5. Install Rust
