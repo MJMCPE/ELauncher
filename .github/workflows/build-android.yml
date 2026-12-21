@@ -1,0 +1,167 @@
+name: Build Eaglercraft Android + Rust Engine
+
+on:
+  workflow_dispatch:
+    inputs:
+      engine_version:
+        description: "Engine release version, for example 0.1.1"
+        required: true
+        default: "0.1.0"
+        type: string
+      engine_zip_url:
+        description: "Optional direct URL to the Rust source ZIP. If empty, uses engine-source.zip at repository root."
+        required: false
+        default: ""
+        type: string
+      create_release:
+        description: "Publish APK and engine ZIP to a GitHub Release"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout launcher repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK
+        run: |
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358"
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Install cargo-ndk and Gradle
+        run: |
+          cargo install cargo-ndk --locked
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Get Rust engine source ZIP
+        env:
+          ENGINE_ZIP_URL: ${{ inputs.engine_zip_url }}
+          ENGINE_SOURCE_TOKEN: ${{ secrets.ENGINE_SOURCE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -n "$ENGINE_ZIP_URL" ]; then
+            if [ -n "$ENGINE_SOURCE_TOKEN" ]; then
+              curl --fail --location --retry 3 \
+                -H "Authorization: Bearer $ENGINE_SOURCE_TOKEN" \
+                "$ENGINE_ZIP_URL" -o "$RUNNER_TEMP/engine-source.zip"
+            else
+              curl --fail --location --retry 3 \
+                "$ENGINE_ZIP_URL" -o "$RUNNER_TEMP/engine-source.zip"
+            fi
+            echo "ENGINE_ZIP=$RUNNER_TEMP/engine-source.zip" >> "$GITHUB_ENV"
+          elif [ -f "engine-source.zip" ]; then
+            echo "ENGINE_ZIP=$GITHUB_WORKSPACE/engine-source.zip" >> "$GITHUB_ENV"
+          else
+            echo "No engine ZIP supplied. Set engine_zip_url or add engine-source.zip to the repository." >&2
+            exit 1
+          fi
+
+      - name: Extract Rust source ZIP
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/engine-src"
+          unzip -q "$ENGINE_ZIP" -d "$RUNNER_TEMP/engine-src"
+          CARGO_TOML="$(find "$RUNNER_TEMP/engine-src" -name Cargo.toml -type f | head -n 1)"
+          if [ -z "$CARGO_TOML" ]; then
+            echo "The ZIP does not contain a Cargo.toml." >&2
+            exit 1
+          fi
+          echo "ENGINE_MANIFEST=$CARGO_TOML" >> "$GITHUB_ENV"
+          echo "ENGINE_DIR=$(dirname "$CARGO_TOML")" >> "$GITHUB_ENV"
+          echo "Found Rust project at $(dirname "$CARGO_TOML")"
+
+      - name: Compile Rust engine for Android ARM64
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/native-libs"
+          cargo ndk \
+            -t arm64-v8a \
+            -o "$RUNNER_TEMP/native-libs" \
+            build \
+            --release \
+            --manifest-path "$ENGINE_MANIFEST"
+          SO_FILE="$(find "$RUNNER_TEMP/native-libs" -name '*.so' -type f | head -n 1)"
+          if [ -z "$SO_FILE" ]; then
+            echo "Rust build succeeded but no .so library was found." >&2
+            exit 1
+          fi
+          mkdir -p "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a"
+          cp "$SO_FILE" "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a/libeaglercraft_android_native.so"
+          echo "Built library: $SO_FILE"
+
+      - name: Package standalone engine update ZIP
+        env:
+          ENGINE_VERSION: ${{ inputs.engine_version }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/engine-package/arm64-v8a"
+          cp android/app/src/main/jniLibs/arm64-v8a/libeaglercraft_android_native.so \
+            "$RUNNER_TEMP/engine-package/arm64-v8a/"
+          cat > "$RUNNER_TEMP/engine-package/version.json" <<EOF
+          {
+            "name": "Eaglercraft Rust Engine",
+            "version": "$ENGINE_VERSION",
+            "minecraft_target": "1.8.8",
+            "abi": "arm64-v8a",
+            "library": "arm64-v8a/libeaglercraft_android_native.so"
+          }
+          EOF
+          cd "$RUNNER_TEMP/engine-package"
+          zip -qr "$GITHUB_WORKSPACE/engine-android-arm64.zip" .
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Build Android launcher APK
+        working-directory: android
+        run: gradle --no-daemon assembleDebug
+
+      - name: Rename APK
+        run: |
+          set -euo pipefail
+          APK="$(find android/app/build/outputs/apk/debug -name '*.apk' -type f | head -n 1)"
+          test -n "$APK"
+          cp "$APK" "$GITHUB_WORKSPACE/Eaglercraft-Launcher-arm64.apk"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: eaglercraft-android-build-${{ inputs.engine_version }}
+          path: |
+            Eaglercraft-Launcher-arm64.apk
+            engine-android-arm64.zip
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: ${{ inputs.create_release }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: engine-v${{ inputs.engine_version }}
+          name: Eaglercraft Rust Engine v${{ inputs.engine_version }}
+          generate_release_notes: true
+          files: |
+            Eaglercraft-Launcher-arm64.apk
+            engine-android-arm64.zip
