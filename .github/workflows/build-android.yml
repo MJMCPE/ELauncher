@@ -1,17 +1,12 @@
-
 name: Build Eaglercraft Android
 
 on:
   workflow_dispatch:
     inputs:
       engine_version:
-        description: "Rust engine version"
+        description: "Engine version"
         required: true
         default: "0.1.0"
-      engine_zip_url:
-        description: "Optional URL to Rust source ZIP (leave empty to use ./rust)"
-        required: false
-        default: ""
       create_release:
         description: "Create a GitHub Release"
         required: true
@@ -27,44 +22,108 @@ concurrency:
 
 jobs:
   build:
-    name: Build Android ARM64
+    name: Extract ZIP and build Android ARM64
     runs-on: ubuntu-latest
 
     steps:
-      # 1. Download launcher repository
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2. Install Java
+      # The starter ZIP has an enclosing folder and does not include gradlew.
+      # This step extracts it and locates android/build.gradle + rust/Cargo.toml.
+      - name: Find and extract project ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mapfile -t zip_files < <(
+            find "$GITHUB_WORKSPACE" \
+              -path "$GITHUB_WORKSPACE/.git" -prune -o \
+              -type f -iname "*.zip" -print | sort
+          )
+
+          if [ "${#zip_files[@]}" -eq 0 ]; then
+            echo "No ZIP file found in the repository."
+            exit 1
+          fi
+
+          if [ "${#zip_files[@]}" -gt 1 ]; then
+            echo "More than one ZIP found. Keep only the project ZIP in the repository:"
+            printf '%s\n' "${zip_files[@]}"
+            exit 1
+          fi
+
+          ZIP_FILE="${zip_files[0]}"
+          EXTRACT_DIR="$RUNNER_TEMP/eaglercraft-extracted"
+          mkdir -p "$EXTRACT_DIR"
+
+          echo "Extracting: $ZIP_FILE"
+          unzip -q "$ZIP_FILE" -d "$EXTRACT_DIR"
+
+          mapfile -t manifests < <(
+            find "$EXTRACT_DIR" -type f -name Cargo.toml -not -path '*/target/*' -print
+          )
+
+          if [ "${#manifests[@]}" -eq 0 ]; then
+            echo "No Cargo.toml found. The ZIP must contain the Rust project."
+            exit 1
+          fi
+
+          PROJECT_ROOT=""
+          for manifest in "${manifests[@]}"; do
+            candidate_root="$(dirname "$(dirname "$manifest")")"
+            if [ -f "$candidate_root/android/build.gradle" ] && \
+               [ -f "$candidate_root/android/settings.gradle" ]; then
+              PROJECT_ROOT="$candidate_root"
+              break
+            fi
+          done
+
+          if [ -z "$PROJECT_ROOT" ]; then
+            echo "Could not find a project containing both android/build.gradle and rust/Cargo.toml."
+            echo "Extracted files (first 200):"
+            find "$EXTRACT_DIR" -maxdepth 5 -type f -print | sort | head -200
+            exit 1
+          fi
+
+          echo "Found project: $PROJECT_ROOT"
+
+          rm -rf "$GITHUB_WORKSPACE/android" "$GITHUB_WORKSPACE/rust"
+          cp -a "$PROJECT_ROOT/android" "$GITHUB_WORKSPACE/android"
+          cp -a "$PROJECT_ROOT/rust" "$GITHUB_WORKSPACE/rust"
+
+          test -f "$GITHUB_WORKSPACE/android/build.gradle"
+          test -f "$GITHUB_WORKSPACE/android/settings.gradle"
+          test -f "$GITHUB_WORKSPACE/android/app/build.gradle"
+          test -f "$GITHUB_WORKSPACE/rust/Cargo.toml"
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
 
-      # 3. Install Android SDK
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
-         packages: ''
-    
-      - name: Install Android SDK packages
-        run: |
-          yes | sdkmanager --licenses || true
+          packages: ''
 
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null || true
           sdkmanager --install \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0" \
             "ndk;28.2.13676358"
 
-      # 4. Configure Android NDK
       - name: Configure Android NDK
         run: |
-          echo "ANDROID_NDK_HOME=$ANDROID_SK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_ROOT=$ANDROID_SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
 
-      # 5. Install Rust
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -73,61 +132,12 @@ jobs:
       - name: Install cargo-ndk
         run: cargo install cargo-ndk --locked
 
-      # 6. Get Rust engine source
-      - name: Prepare Rust engine source
-        env:
-          ENGINE_SOURCE_TOKEN: ${{ secrets.ENGINE_SOURCE_TOKEN }}
-          ENGINE_ZIP_URL: ${{ inputs.engine_zip_url }}
+      - name: Build Rust engine for ARM64
+        shell: bash
         run: |
-          set -e
-
-          if [ -n "$ENGINE_ZIP_URL" ]; then
-            mkdir -p "$RUNNER_TEMP/engine-source"
-
-            if [ -n "$ENGINE_SOURCE_TOKEN" ]; then
-              curl -fL \
-                -H "Authorization: Bearer $ENGINE_SOURCE_TOKEN" \
-                "$ENGINE_ZIP_URL" \
-                -o "$RUNNER_TEMP/engine-source.zip"
-            else
-              curl -fL "$ENGINE_ZIP_URL" \
-                -o "$RUNNER_TEMP/engine-source.zip"
-            fi
-
-            unzip -q "$RUNNER_TEMP/engine-source.zip" \
-              -d "$RUNNER_TEMP/engine-source"
-
-            mapfile -t manifests < <(
-              find "$RUNNER_TEMP/engine-source" \
-                -name Cargo.toml \
-                -not -path '*/target/*' | sort
-            )
-
-            if [ "${#manifests[@]}" -ne 1 ]; then
-              echo "Expected exactly one Cargo.toml in the source ZIP."
-              echo "Found: ${#manifests[@]}"
-              printf '%s\n' "${manifests[@]}"
-              exit 1
-            fi
-
-            echo "CARGO_MANIFEST=${manifests[0]}" >> "$GITHUB_ENV"
-          else
-            if [ ! -f "rust/Cargo.toml" ]; then
-              echo "rust/Cargo.toml was not found."
-              echo "Add your Rust project to ./rust or provide engine_zip_url."
-              exit 1
-            fi
-
-            echo "CARGO_MANIFEST=$GITHUB_WORKSPACE/rust/Cargo.toml" >> "$GITHUB_ENV"
-          fi
-
-      # 7. Compile Rust for Android ARM64
-      - name: Build Rust engine
-        run: |
-          set -e
+          set -euo pipefail
 
           JNI_DIR="$GITHUB_WORKSPACE/android/app/src/main/jniLibs"
-
           mkdir -p "$JNI_DIR"
 
           cargo ndk \
@@ -135,56 +145,38 @@ jobs:
             -o "$JNI_DIR" \
             build \
             --release \
-            --manifest-path "$CARGO_MANIFEST"
+            --manifest-path "$GITHUB_WORKSPACE/rust/Cargo.toml"
 
-          echo "Rust compilation completed."
-
-          find "$JNI_DIR" -type f -name "*.so" -print
-
-          mapfile -t libraries < <(
-            find "$JNI_DIR/arm64-v8a" \
-              -maxdepth 1 \
-              -type f \
-              -name "*.so"
-          )
-
-          if [ "${#libraries[@]}" -ne 1 ]; then
-            echo "Expected exactly one ARM64 shared library."
+          SO_FILE="$JNI_DIR/arm64-v8a/libeaglercraft_android_native.so"
+          if [ ! -f "$SO_FILE" ]; then
+            echo "Expected native library was not produced: $SO_FILE"
+            echo "Libraries found:"
+            find "$JNI_DIR" -type f -name "*.so" -print || true
             exit 1
           fi
 
-          mv "${libraries[0]}" \
-            "$JNI_DIR/arm64-v8a/libeaglercraft_android_native.so"
-
-      # 8. Set up Gradle
-      - name: Set up Gradle
+      # The supplied starter has no Gradle wrapper, so install/use Gradle 8.7 directly.
+      - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
 
-      # 9. Build Android APK
-      - name: Build Android APK
+      - name: Build Android debug APK
         working-directory: android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug
+        run: gradle --no-daemon assembleDebug
 
-      # 10. Prepare release files
-      - name: Package engine
+      - name: Package engine ZIP
         env:
           ENGINE_VERSION: ${{ inputs.engine_version }}
         run: |
-          set -e
+          set -euo pipefail
 
           mkdir -p release/engine
-
           cp \
             android/app/src/main/jniLibs/arm64-v8a/libeaglercraft_android_native.so \
             release/engine/
 
-          cd release/engine
-
-          sha256sum libeaglercraft_android_native.so > SHA256SUMS.txt
-
-          cat > version.json <<EOF
+          cat > release/engine/version.json <<EOF
           {
             "version": "$ENGINE_VERSION",
             "platform": "android",
@@ -193,27 +185,21 @@ jobs:
           }
           EOF
 
-          cd ../..
-
           cd release/engine
+          sha256sum libeaglercraft_android_native.so > SHA256SUMS.txt
           zip -r ../engine-android-arm64.zip .
           cd ../..
 
-      # 11. Verify APK
-      - name: Verify build outputs
+      - name: Verify output files
         run: |
-          set -e
+          set -euo pipefail
+          test -f android/app/build/outputs/apk/debug/app-debug.apk
+          test -f release/engine-android-arm64.zip
+          ls -lh \
+            android/app/build/outputs/apk/debug/app-debug.apk \
+            release/engine-android-arm64.zip
 
-          APK="android/app/build/outputs/apk/debug/app-debug.apk"
-          ENGINE="release/engine-android-arm64.zip"
-
-          test -f "$APK"
-          test -f "$ENGINE"
-
-          ls -lh "$APK" "$ENGINE"
-
-      # 12. Upload APK and engine ZIP
-      - name: Upload build artifacts
+      - name: Upload APK and engine artifacts
         uses: actions/upload-artifact@v4
         with:
           name: Eaglercraft-Android-${{ inputs.engine_version }}
@@ -222,7 +208,6 @@ jobs:
             release/engine-android-arm64.zip
           if-no-files-found: error
 
-      # 13. Publish GitHub Release
       - name: Create GitHub Release
         if: ${{ inputs.create_release }}
         uses: softprops/action-gh-release@v2
