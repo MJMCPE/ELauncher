@@ -1,0 +1,250 @@
+name: Build Eaglercraft Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      engine_version:
+        description: "Engine version"
+        required: true
+        default: "0.1.0"
+      create_release:
+        description: "Create a GitHub Release"
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Extract ZIP and build Android ARM64
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Find and extract project ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Find a ZIP committed to the repository. Ignore ZIPs under .git.
+          mapfile -t zip_files < <(
+            find "$GITHUB_WORKSPACE" \
+              -path "$GITHUB_WORKSPACE/.git" -prune -o \
+              -type f -iname "*.zip" -print | sort
+          )
+
+          if [ "${#zip_files[@]}" -eq 0 ]; then
+            echo "No ZIP file was found in the repository."
+            echo "Upload your Eaglercraft Rust/Android starter ZIP, then rerun."
+            exit 1
+          fi
+
+          if [ "${#zip_files[@]}" -gt 1 ]; then
+            echo "More than one ZIP was found. Keep only the project ZIP in the repository."
+            printf '%s\n' "${zip_files[@]}"
+            exit 1
+          fi
+
+          ZIP_FILE="${zip_files[0]}"
+          EXTRACT_DIR="$RUNNER_TEMP/eaglercraft-project"
+          mkdir -p "$EXTRACT_DIR"
+
+          echo "Extracting: $ZIP_FILE"
+          unzip -q "$ZIP_FILE" -d "$EXTRACT_DIR"
+
+          # Locate the Android Gradle wrapper and Rust manifest in the same
+          # extracted project tree. This supports ZIPs with one enclosing folder.
+          mapfile -t gradle_wrappers < <(
+            find "$EXTRACT_DIR" -type f -name gradlew -print
+          )
+          mapfile -t cargo_manifests < <(
+            find "$EXTRACT_DIR" -type f -name Cargo.toml -not -path '*/target/*' -print
+          )
+
+          if [ "${#gradle_wrappers[@]}" -eq 0 ]; then
+            echo "No gradlew was found inside the ZIP."
+            exit 1
+          fi
+
+          if [ "${#cargo_manifests[@]}" -eq 0 ]; then
+            echo "No Cargo.toml was found inside the ZIP."
+            echo "The ZIP must contain the Rust project source, not only the HTML client or a Java JAR."
+            exit 1
+          fi
+
+          # Pick a Rust manifest whose project root also contains the Android
+          # directory. The expected layout is <project>/rust/Cargo.toml.
+          PROJECT_ROOT=""
+          for manifest in "${cargo_manifests[@]}"; do
+            rust_dir="$(dirname "$manifest")"
+            candidate_root="$(dirname "$rust_dir")"
+
+            if [ -f "$candidate_root/android/gradlew" ]; then
+              PROJECT_ROOT="$candidate_root"
+              break
+            fi
+
+            # Also support a Cargo.toml at the project root.
+            if [ -f "$candidate_root/gradlew" ] && [ -d "$candidate_root/app" ]; then
+              PROJECT_ROOT="$candidate_root"
+              break
+            fi
+          done
+
+          if [ -z "$PROJECT_ROOT" ]; then
+            echo "Could not find Android and Rust projects in a compatible layout."
+            echo "Expected: <project>/android/gradlew and <project>/rust/Cargo.toml"
+            echo "ZIP contents:"
+            find "$EXTRACT_DIR" -maxdepth 4 -type f | sort | head -200
+            exit 1
+          fi
+
+          echo "Using extracted project: $PROJECT_ROOT"
+
+          # Copy only the build projects into the repository workspace.
+          if [ -d "$PROJECT_ROOT/android" ]; then
+            rm -rf "$GITHUB_WORKSPACE/android"
+            cp -a "$PROJECT_ROOT/android" "$GITHUB_WORKSPACE/android"
+          fi
+
+          if [ -d "$PROJECT_ROOT/rust" ]; then
+            rm -rf "$GITHUB_WORKSPACE/rust"
+            cp -a "$PROJECT_ROOT/rust" "$GITHUB_WORKSPACE/rust"
+            echo "CARGO_MANIFEST=$GITHUB_WORKSPACE/rust/Cargo.toml" >> "$GITHUB_ENV"
+          else
+            echo "The extracted project does not have a rust/ folder."
+            exit 1
+          fi
+
+          test -f "$GITHUB_WORKSPACE/android/gradlew"
+          test -f "$CARGO_MANIFEST" || test -f "$GITHUB_WORKSPACE/rust/Cargo.toml"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: ''
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;28.2.13676358"
+
+      - name: Configure Android NDK
+        run: |
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Build Rust engine for ARM64
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          JNI_DIR="$GITHUB_WORKSPACE/android/app/src/main/jniLibs"
+          mkdir -p "$JNI_DIR"
+
+          cargo ndk \
+            -t arm64-v8a \
+            -o "$JNI_DIR" \
+            build \
+            --release \
+            --manifest-path "$GITHUB_WORKSPACE/rust/Cargo.toml"
+
+          mkdir -p "$JNI_DIR/arm64-v8a"
+
+          mapfile -t so_files < <(
+            find "$JNI_DIR/arm64-v8a" -maxdepth 1 -type f -name "*.so" -print
+          )
+
+          if [ "${#so_files[@]}" -ne 1 ]; then
+            echo "Expected exactly one Rust shared library in $JNI_DIR/arm64-v8a."
+            find "$JNI_DIR" -type f -print
+            exit 1
+          fi
+
+          if [ "$(basename "${so_files[0]}")" != "libeaglercraft_android_native.so" ]; then
+            mv "${so_files[0]}" "$JNI_DIR/arm64-v8a/libeaglercraft_android_native.so"
+          fi
+
+      - name: Build Android debug APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Package engine ZIP
+        env:
+          ENGINE_VERSION: ${{ inputs.engine_version }}
+        run: |
+          set -euo pipefail
+
+          mkdir -p release/engine
+          cp android/app/src/main/jniLibs/arm64-v8a/libeaglercraft_android_native.so release/engine/
+
+          cat > release/engine/version.json <<EOF
+          {
+            "version": "$ENGINE_VERSION",
+            "platform": "android",
+            "abi": "arm64-v8a",
+            "library": "libeaglercraft_android_native.so"
+          }
+          EOF
+
+          cd release/engine
+          sha256sum libeaglercraft_android_native.so > SHA256SUMS.txt
+          zip -r ../engine-android-arm64.zip .
+          cd ../..
+
+      - name: Verify output files
+        run: |
+          set -euo pipefail
+          test -f android/app/build/outputs/apk/debug/app-debug.apk
+          test -f release/engine-android-arm64.zip
+          ls -lh android/app/build/outputs/apk/debug/app-debug.apk release/engine-android-arm64.zip
+
+      - name: Upload APK and engine artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Eaglercraft-Android-${{ inputs.engine_version }}
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            release/engine-android-arm64.zip
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        if: ${{ inputs.create_release }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: engine-${{ inputs.engine_version }}
+          name: Eaglercraft Android Engine ${{ inputs.engine_version }}
+          generate_release_notes: true
+          files: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            release/engine-android-arm64.zip
