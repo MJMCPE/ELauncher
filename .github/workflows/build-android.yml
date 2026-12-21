@@ -140,12 +140,16 @@ jobs:
           JNI_DIR="$GITHUB_WORKSPACE/android/app/src/main/jniLibs"
           mkdir -p "$JNI_DIR"
 
+          # Run Cargo from the Rust crate directory. cargo-ndk invokes
+          # cargo metadata before the build, so relying on --manifest-path
+          # here can still make metadata look in the repository root.
+          cd "$GITHUB_WORKSPACE/rust"
+
           cargo ndk \
             -t arm64-v8a \
             -o "$JNI_DIR" \
             build \
-            --release \
-            --manifest-path "$GITHUB_WORKSPACE/rust/Cargo.toml"
+            --release
 
           SO_FILE="$JNI_DIR/arm64-v8a/libeaglercraft_android_native.so"
           if [ ! -f "$SO_FILE" ]; then
