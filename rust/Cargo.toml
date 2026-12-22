@@ -1,0 +1,12 @@
+[package]
+name = "eaglercraft_android_native"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "eaglercraft_android_native"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+jni = "0.21"
