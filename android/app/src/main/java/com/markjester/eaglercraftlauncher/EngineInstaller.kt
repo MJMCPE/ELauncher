@@ -156,6 +156,11 @@ object EngineInstaller {
                 JSONObject(versionText).optString("version", version)
             } else version
 
+            // Android 14+ requires dynamically loaded code files to be read-only.
+            if (!library.setReadOnly()) {
+                throw IllegalStateException("Could not mark native engine read-only")
+            }
+
             onStage("Installing verified engine...")
             val installDir = File(context.filesDir, "engine/current")
             val parent = installDir.parentFile ?: throw IllegalStateException("Invalid install path")
