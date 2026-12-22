@@ -148,7 +148,7 @@ pub fn render_frame() {
         FRAME += 0.012;
         let mvp = make_mvp(FRAME, ASPECT);
         gl::UseProgram(PROGRAM);
-        let location = gl::GetUniformLocation(PROGRAM, b"u_mvp\0".as_ptr() as *const i8);
+        let location = gl::GetUniformLocation(PROGRAM, b"u_mvp\0".as_ptr() as *const gl::types::GLchar);
         gl::UniformMatrix4fv(location, 1, gl::FALSE, mvp.as_ptr());
         gl::BindBuffer(gl::ARRAY_BUFFER, VBO);
         gl::EnableVertexAttribArray(0);
