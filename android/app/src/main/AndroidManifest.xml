@@ -5,12 +5,12 @@
 
     <application
         android:theme="@android:style/Theme.Material.NoActionBar"
-        android:label="Eaglercraft Launcher"
+        android:label="ELauncher"
         android:allowBackup="false"
         android:supportsRtl="true">
         <activity
             android:name=".MainActivity"
-            android:screenOrientation="landscape"
+            android:screenOrientation="unspecified"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
