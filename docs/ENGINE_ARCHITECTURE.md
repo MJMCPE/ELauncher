@@ -28,16 +28,16 @@ The Android renderer currently creates its own GLES 3.0 shader program to draw a
 - Address format: host or host:port; default port is 25565.
 - IPv6 addresses use brackets, for example [::1]:25565.
 
-The Java adapter now parses and validates server addresses. It does not yet open a socket, perform a status ping, complete the login handshake, authenticate a player, or exchange play-state packets. Those are separate milestones.
+The Java adapter parses and validates server addresses. The status module now opens a TCP socket with read/write timeouts, sends the protocol-47 status handshake and request, and reads the raw JSON status response. This is server-list status only; it does not log a player in.
 
 Implementation sequence:
-1. TCP connection lifecycle and timeout handling.
-2. Minecraft VarInt and packet framing.
-3. Handshake and server status ping/list response.
+1. [Implemented] TCP connection lifecycle and timeout handling for status ping.
+2. [Implemented] Minecraft VarInt and packet framing primitives.
+3. [Implemented] Protocol-47 handshake and server status response.
 4. Login state, encryption/authentication, and compression handling.
 5. Play-state packets and keep-alive.
 6. World/chunk decoding, player state, and gameplay integration.
 
 ## Current status
 
-The native renderer draws a 3D development preview, not Minecraft terrain. Java server address parsing is implemented with unit tests. Multiplayer is not yet playable: TCP connection, packet encoding, login, world loading and gameplay remain unimplemented. Resource packs and external shader packs are also not implemented.
+The native renderer draws a 3D development preview, not Minecraft terrain. Java address parsing, VarInt/framing primitives, and unauthenticated TCP status ping are implemented. Multiplayer is not yet playable: authenticated login, play-state packets, world loading and gameplay remain unimplemented. Resource packs and external shader packs are also not implemented.
