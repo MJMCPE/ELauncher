@@ -118,8 +118,8 @@ class MainActivity : Activity() {
         val brand = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
-        brand.addView(text("ELAUNCHER", 21f, TEXT, true))
-        brand.addView(text("RUST EDITION  /  ANDROID", 10f, 0xFFFFA45B.toInt(), true))
+        brand.addView(text("MINECRAFT 1.8.8", 21f, TEXT, true))
+        brand.addView(text("RUST EDITION  /  NATIVE ARM64", 10f, 0xFFFFA45B.toInt(), true))
         left.addView(brand)
 
         val hero = LinearLayout(this).apply {
@@ -225,7 +225,7 @@ class MainActivity : Activity() {
             setBackgroundColor(BG)
         }
         val back = Button(this).apply {
-            text = "←  Back to ELauncher"
+            text = "←  Back to Minecraft 1.8.8 Rust Edition"
             isAllCaps = false
             setTextColor(TEXT)
             background = panelBackground(PANEL)
