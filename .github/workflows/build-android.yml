@@ -7,7 +7,7 @@ on:
       engine_version:
         description: "Engine version"
         required: true
-        default: "0.2.3"
+        default: "0.2.5"
       create_release:
         description: "Create a GitHub Release"
         required: true
@@ -163,32 +163,15 @@ jobs:
             exit 1
           fi
 
-      - name: Set JVM target to 17
+      - name: Configure Kotlin and Java JVM target
         working-directory: android
         shell: bash
         run: |
           set -euo pipefail
-
-          if [ -f app/build.gradle.kts ]; then
-            FILE=app/build.gradle.kts
+          FILE=app/build.gradle
+          if ! grep -q "jvmTarget = '17'" "$FILE"; then
             cat >> "$FILE" <<'EOF'
 
-          // CI JVM target configuration
-          android {
-              compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
-              kotlinOptions {
-                  jvmTarget = "17"
-              }
-          }
-          EOF
-          elif [ -f app/build.gradle ]; then
-            FILE=app/build.gradle
-            cat >> "$FILE" <<'EOF'
-
-          // CI JVM target configuration
           android {
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
@@ -199,14 +182,7 @@ jobs:
               }
           }
           EOF
-          else
-            echo "No app Gradle build file found."
-            find . -maxdepth 3 -type f -name 'build.gradle*' -print
-            exit 1
           fi
-
-          echo "Updated $FILE:"
-          tail -20 "$FILE"
 
       - name: Commit extracted Android and Rust source to repository
         shell: bash
