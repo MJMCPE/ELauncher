@@ -56,6 +56,7 @@ class MainActivity : Activity() {
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private lateinit var glView: GLSurfaceView
+    private var previewFullscreen = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -664,8 +665,7 @@ class MainActivity : Activity() {
             background = panelBackground(PANEL, 12)
         }
         fullscreenButton.setOnClickListener {
-            val enabled = !fullscreenButtonTag(root)
-            setPreviewFullscreen(enabled, page, back, subtitle, cameraControls, fullscreenButton)
+            setPreviewFullscreen(!previewFullscreen, page, back, subtitle, cameraControls, fullscreenButton)
         }
         root.addView(fullscreenButton, FrameLayout.LayoutParams(
             dp(150), dp(42), Gravity.TOP or Gravity.END
@@ -676,9 +676,6 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
-    private fun fullscreenButtonTag(root: FrameLayout): Boolean =
-        root.getTag(android.R.id.custom) as? Boolean ?: false
-
     private fun setPreviewFullscreen(
         enabled: Boolean,
         page: LinearLayout,
@@ -687,6 +684,7 @@ class MainActivity : Activity() {
         controls: View,
         button: Button
     ) {
+        previewFullscreen = enabled
         page.setPadding(if (enabled) 0 else dp(12), if (enabled) 0 else dp(10),
             if (enabled) 0 else dp(12), if (enabled) 0 else dp(12))
         back.visibility = if (enabled) View.GONE else View.VISIBLE
@@ -703,11 +701,10 @@ class MainActivity : Activity() {
         } else {
             View.SYSTEM_UI_FLAG_VISIBLE
         }
-        val root = page.parent as? FrameLayout
-        root?.setTag(android.R.id.custom, enabled)
     }
 
     private fun leavePreviewFullscreen() {
+        previewFullscreen = false
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
     }
 
