@@ -45,6 +45,17 @@ pub extern "system" fn Java_com_markjester_eaglercraftlauncher_MainActivity_nati
     engine::renderer::render_frame();
 }
 
+#[no_mangle]
+pub extern "system" fn Java_com_markjester_eaglercraftlauncher_MainActivity_nativeCameraGesture(
+    _env: JNIEnv,
+    _this: JObject,
+    delta_x: jni::sys::jfloat,
+    delta_y: jni::sys::jfloat,
+    zoom_factor: jni::sys::jfloat,
+) {
+    engine::renderer::camera_gesture(delta_x, delta_y, zoom_factor);
+}
+
 
 #[no_mangle]
 pub extern "system" fn Java_com_markjester_eaglercraftlauncher_MainActivity_nativePingServer(
