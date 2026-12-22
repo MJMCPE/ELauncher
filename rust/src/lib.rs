@@ -59,11 +59,11 @@ pub extern "system" fn Java_com_markjester_eaglercraftlauncher_MainActivity_nati
                 &address_text,
                 std::time::Duration::from_secs(5),
             ) {
-                Ok(json) => format!("OK\\n{}", json),
-                Err(error) => format!("ERROR\\n{}", error),
+                Ok(json) => format!("OK\n{}", json),
+                Err(error) => format!("ERROR\n{}", error),
             }
         }
-        Err(_) => "ERROR\\nCould not read server address".to_string(),
+        Err(_) => "ERROR\nCould not read server address".to_string(),
     };
     env.new_string(result)
         .expect("could not allocate server status string")
