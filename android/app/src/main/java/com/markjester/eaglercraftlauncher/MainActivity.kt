@@ -196,12 +196,12 @@ class MainActivity : Activity() {
         ), LinearLayout.LayoutParams(-1, 0, 1f).apply { bottomMargin = gap })
         right.addView(sectionCard(
             "Versions & multiplayer",
-            "Java servers and Eaglercraft-compatible gateway targets.",
+            "Connect to standard Minecraft Java Edition 1.8.8 servers over TCP.",
             "PLANNED",
             { showInfoPage(
                 "Versions & multiplayer",
-                "Selected target: Minecraft Java 1.8.8 (protocol 47).\n\nConnection targets:\n• Standard Java servers over TCP\n• Eaglercraft-compatible gateways over their own transport\n\nBoth connection adapters are still under development. No server login is implemented yet.",
-                "PROTOCOL LAYERS · PLANNED"
+                "Selected target: Minecraft Java Edition 1.8.8 (protocol 47).\n\nConnection: ordinary TCP to Java servers. Enter a hostname or host:port; the default port is 25565.\n\nThe Rust adapter now validates server addresses. TCP connection, status ping, login/authentication and gameplay packets are still being implemented. Eaglercraft WebSocket gateways are not supported.",
+                "JAVA TCP · IN DEVELOPMENT"
             ) }
         ), LinearLayout.LayoutParams(-1, 0, 1f))
         right.addView(text(
@@ -259,7 +259,7 @@ class MainActivity : Activity() {
             setBackgroundColor(BG)
         }
         val back = Button(this).apply {
-            text = "←  Back to ELauncher"
+            text = "←  Back to Minecraft 1.8.8 Rust Edition"
             isAllCaps = false
             setTextColor(TEXT)
             background = panelBackground(PANEL)
