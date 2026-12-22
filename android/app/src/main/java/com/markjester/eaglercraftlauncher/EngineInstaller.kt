@@ -49,7 +49,7 @@ object EngineInstaller {
             }
         }
         if (!hasEngine) throw IllegalStateException("Latest release has no engine ZIP")
-        return release.optString("tag_name", "unknown").removePrefix("engine-")
+        return normalizeVersion(release.optString("tag_name", "unknown"))
     }
 
     fun install(
@@ -78,7 +78,7 @@ object EngineInstaller {
             }
 
             val release = JSONObject(releaseText)
-            val version = release.optString("tag_name", "unknown")
+            val version = normalizeVersion(release.optString("tag_name", "unknown"))
             val assets = release.getJSONArray("assets")
             var assetUrl: String? = null
             var expectedZipHash = ""
@@ -182,8 +182,14 @@ object EngineInstaller {
                 throw IllegalStateException("Native library SHA-256 verification failed")
             }
             val packageVersion = if (versionText.isNotBlank()) {
-                JSONObject(versionText).optString("version", version)
+                normalizeVersion(JSONObject(versionText).optString("version", version))
             } else version
+            // Persist the metadata that startup uses to compare installed vs latest.
+            File(tempDir, "version.json").writeText(
+                JSONObject().put("version", packageVersion).put("platform", "android")
+                    .put("abi", "arm64-v8a").toString()
+            )
+            File(tempDir, "installed-version.txt").writeText(packageVersion)
 
             // Android 14+ requires dynamically loaded code files to be read-only.
             if (!library.setReadOnly()) {
@@ -214,6 +220,9 @@ object EngineInstaller {
             connection?.disconnect()
         }
     }
+
+    private fun normalizeVersion(value: String): String =
+        value.trim().removePrefix("engine-").removePrefix("v")
 
     private fun sha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
