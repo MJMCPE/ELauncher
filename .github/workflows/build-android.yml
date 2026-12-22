@@ -1,3 +1,4 @@
+
 name: Build Eaglercraft Android
 
 on:
@@ -29,8 +30,6 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # The starter ZIP has an enclosing folder and does not include gradlew.
-      # This step extracts it and locates android/build.gradle + rust/Cargo.toml.
       - name: Find and extract project ZIP
         shell: bash
         run: |
@@ -42,13 +41,8 @@ jobs:
               -type f -iname "*.zip" -print | sort
           )
 
-          if [ "${#zip_files[@]}" -eq 0 ]; then
-            echo "No ZIP file found in the repository."
-            exit 1
-          fi
-
-          if [ "${#zip_files[@]}" -gt 1 ]; then
-            echo "More than one ZIP found. Keep only the project ZIP in the repository:"
+          if [ "${#zip_files[@]}" -ne 1 ]; then
+            echo "Expected exactly one project ZIP."
             printf '%s\n' "${zip_files[@]}"
             exit 1
           fi
@@ -61,17 +55,20 @@ jobs:
           unzip -q "$ZIP_FILE" -d "$EXTRACT_DIR"
 
           mapfile -t manifests < <(
-            find "$EXTRACT_DIR" -type f -name Cargo.toml -not -path '*/target/*' -print
+            find "$EXTRACT_DIR" -type f -name Cargo.toml \
+              -not -path '*/target/*' -print
           )
 
           if [ "${#manifests[@]}" -eq 0 ]; then
-            echo "No Cargo.toml found. The ZIP must contain the Rust project."
+            echo "No Cargo.toml found."
             exit 1
           fi
 
           PROJECT_ROOT=""
+
           for manifest in "${manifests[@]}"; do
             candidate_root="$(dirname "$(dirname "$manifest")")"
+
             if [ -f "$candidate_root/android/build.gradle" ] && \
                [ -f "$candidate_root/android/settings.gradle" ]; then
               PROJECT_ROOT="$candidate_root"
@@ -80,8 +77,7 @@ jobs:
           done
 
           if [ -z "$PROJECT_ROOT" ]; then
-            echo "Could not find a project containing both android/build.gradle and rust/Cargo.toml."
-            echo "Extracted files (first 200):"
+            echo "Could not locate Android and Rust project folders."
             find "$EXTRACT_DIR" -maxdepth 5 -type f -print | sort | head -200
             exit 1
           fi
@@ -89,15 +85,16 @@ jobs:
           echo "Found project: $PROJECT_ROOT"
 
           rm -rf "$GITHUB_WORKSPACE/android" "$GITHUB_WORKSPACE/rust"
+
           cp -a "$PROJECT_ROOT/android" "$GITHUB_WORKSPACE/android"
           cp -a "$PROJECT_ROOT/rust" "$GITHUB_WORKSPACE/rust"
 
-          test -f "$GITHUB_WORKSPACE/android/build.gradle"
-          test -f "$GITHUB_WORKSPACE/android/settings.gradle"
-          test -f "$GITHUB_WORKSPACE/android/app/build.gradle"
-          test -f "$GITHUB_WORKSPACE/rust/Cargo.toml"
+          test -f android/build.gradle
+          test -f android/settings.gradle
+          test -f android/app/build.gradle
+          test -f rust/Cargo.toml
 
-      - name: Set up Java
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -105,14 +102,14 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
-        with:
-          packages: ''
 
       - name: Install Android SDK packages
         shell: bash
         run: |
           set -euo pipefail
+
           yes | sdkmanager --licenses >/dev/null || true
+
           sdkmanager --install \
             "platform-tools" \
             "platforms;android-35" \
@@ -140,9 +137,6 @@ jobs:
           JNI_DIR="$GITHUB_WORKSPACE/android/app/src/main/jniLibs"
           mkdir -p "$JNI_DIR"
 
-          # Run Cargo from the Rust crate directory. cargo-ndk invokes
-          # cargo metadata before the build, so relying on --manifest-path
-          # here can still make metadata look in the repository root.
           cd "$GITHUB_WORKSPACE/rust"
 
           cargo ndk \
@@ -152,14 +146,37 @@ jobs:
             --release
 
           SO_FILE="$JNI_DIR/arm64-v8a/libeaglercraft_android_native.so"
+
           if [ ! -f "$SO_FILE" ]; then
-            echo "Expected native library was not produced: $SO_FILE"
+            echo "Expected native library was not produced:"
+            echo "$SO_FILE"
             echo "Libraries found:"
             find "$JNI_DIR" -type f -name "*.so" -print || true
             exit 1
           fi
 
-      # The supplied starter has no Gradle wrapper, so install/use Gradle 8.7 directly.
+      - name: Force Java and Kotlin JVM target to 17
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          cat >> android/app/build.gradle <<'EOF'
+
+          // CI override: align Java and Kotlin compiler targets.
+          tasks.withType(JavaCompile).configureEach {
+              sourceCompatibility = JavaVersion.VERSION_17
+              targetCompatibility = JavaVersion.VERSION_17
+          }
+
+          tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+          EOF
+
+          echo "Java and Kotlin targets forced to JVM 17."
+
       - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -176,6 +193,7 @@ jobs:
           set -euo pipefail
 
           mkdir -p release/engine
+
           cp \
             android/app/src/main/jniLibs/arm64-v8a/libeaglercraft_android_native.so \
             release/engine/
@@ -190,15 +208,20 @@ jobs:
           EOF
 
           cd release/engine
+
           sha256sum libeaglercraft_android_native.so > SHA256SUMS.txt
+
           zip -r ../engine-android-arm64.zip .
+
           cd ../..
 
       - name: Verify output files
         run: |
           set -euo pipefail
+
           test -f android/app/build/outputs/apk/debug/app-debug.apk
           test -f release/engine-android-arm64.zip
+
           ls -lh \
             android/app/build/outputs/apk/debug/app-debug.apk \
             release/engine-android-arm64.zip
