@@ -148,6 +148,44 @@ class MainActivity : Activity() {
         brand.addView(text("RUST EDITION  /  NATIVE ARM64", 10f, 0xFFFFA45B.toInt(), true))
         left.addView(brand)
 
+        // Keep the primary download/play action outside the hero card so it
+        // remains visible on short landscape screens.
+        val actionButton = Button(this).apply {
+            text = if (engineLoaded) "▶  PLAY" else "⬇  DOWNLOAD ENGINE"
+            textSize = 15f
+            setTextColor(0xFF21170F.toInt())
+            isAllCaps = false
+            typeface = Typeface.DEFAULT_BOLD
+            background = panelBackground(0xFFFFA45B.toInt(), 14)
+            isEnabled = !downloadInProgress
+            setOnClickListener {
+                if (engineLoaded) showPreview() else startEngineDownload()
+            }
+        }
+        downloadButton = actionButton
+        left.addView(actionButton, LinearLayout.LayoutParams(-1, dp(48)).apply {
+            topMargin = dp(12)
+        })
+        val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 1000
+            progress = 0
+            visibility = if (downloadInProgress) View.VISIBLE else View.GONE
+        }
+        downloadProgress = progress
+        left.addView(progress, LinearLayout.LayoutParams(-1, dp(8)).apply {
+            topMargin = dp(7)
+        })
+        val downloadInfo = text(
+            if (engineLoaded) "Engine installed · $installedEngineVersion"
+            else if (downloadInProgress) "Preparing engine download..."
+            else "Download the latest ARM64 Rust engine to enable the launcher preview.",
+            10f, MUTED
+        )
+        downloadStatus = downloadInfo
+        left.addView(downloadInfo, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(5)
+        })
+
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(18), dp(18), dp(18))
@@ -179,41 +217,6 @@ class MainActivity : Activity() {
             10f, MUTED
         ).apply { setPadding(0, dp(10), 0, 0) })
 
-        val actionButton = Button(this).apply {
-            text = if (engineLoaded) "▶  PLAY" else "⬇  DOWNLOAD ENGINE"
-            textSize = 15f
-            setTextColor(0xFF21170F.toInt())
-            isAllCaps = false
-            typeface = Typeface.DEFAULT_BOLD
-            background = panelBackground(0xFFFFA45B.toInt(), 14)
-            isEnabled = !downloadInProgress
-            setOnClickListener {
-                if (engineLoaded) showPreview() else startEngineDownload()
-            }
-        }
-        downloadButton = actionButton
-        hero.addView(actionButton, LinearLayout.LayoutParams(-1, dp(48)).apply {
-            topMargin = dp(13)
-        })
-        val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 1000
-            progress = 0
-            visibility = if (downloadInProgress) View.VISIBLE else View.GONE
-        }
-        downloadProgress = progress
-        hero.addView(progress, LinearLayout.LayoutParams(-1, dp(8)).apply {
-            topMargin = dp(10)
-        })
-        val downloadInfo = text(
-            if (engineLoaded) "Engine installed · $installedEngineVersion"
-            else if (downloadInProgress) "Preparing engine download..."
-            else "Download the latest ARM64 Rust engine to enable the launcher preview.",
-            10f, MUTED
-        )
-        downloadStatus = downloadInfo
-        hero.addView(downloadInfo, LinearLayout.LayoutParams(-1, -2).apply {
-            topMargin = dp(6)
-        })
         left.addView(hero, LinearLayout.LayoutParams(-1, 0, 1f).apply {
             topMargin = dp(18)
             bottomMargin = dp(12)
