@@ -1,4 +1,4 @@
-use jni::objects::JObject;
+use jni::objects::{JObject, JString};
 use jni::sys::{jboolean, jint, jstring, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
 
@@ -43,4 +43,29 @@ pub extern "system" fn Java_com_markjester_eaglercraftlauncher_MainActivity_nati
     _this: JObject,
 ) {
     engine::renderer::render_frame();
+}
+
+
+#[no_mangle]
+pub extern "system" fn Java_com_markjester_eaglercraftlauncher_MainActivity_nativePingServer(
+    mut env: JNIEnv,
+    _this: JObject,
+    address: JString,
+) -> jstring {
+    let result = match env.get_string(&address) {
+        Ok(value) => {
+            let address_text = value.to_string_lossy().into_owned();
+            match engine::protocol::status::ping_server(
+                &address_text,
+                std::time::Duration::from_secs(5),
+            ) {
+                Ok(json) => format!("OK\\n{}", json),
+                Err(error) => format!("ERROR\\n{}", error),
+            }
+        }
+        Err(_) => "ERROR\\nCould not read server address".to_string(),
+    };
+    env.new_string(result)
+        .expect("could not allocate server status string")
+        .into_raw()
 }
