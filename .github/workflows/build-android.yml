@@ -155,38 +155,33 @@ jobs:
             exit 1
           fi
 
-      - name: Configure Java and Kotlin JVM target to 17
+      - name: Set JVM target to 17
+        working-directory: android
         shell: bash
         run: |
           set -euo pipefail
 
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
+          if [ -f app/build.gradle.kts ]; then
+            FILE=app/build.gradle.kts
+            cat >> "$FILE" <<'EOF'
 
-          path = Path("android/app/build.gradle")
-          source = path.read_text()
+          // CI JVM target configuration
+          android {
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+          EOF
+          elif [ -f app/build.gradle ]; then
+            FILE=app/build.gradle
+            cat >> "$FILE" <<'EOF'
 
-          # Remove any existing compileOptions/kotlinOptions blocks first,
-          # then insert one consistent configuration inside the existing android block.
-          source = re.sub(
-              r'\\n\\s*compileOptions\\s*\\{[^}]*\\}',
-              '',
-              source,
-              count=1
-          )
-          source = re.sub(
-              r'\\n\\s*kotlinOptions\\s*\\{[^}]*\\}',
-              '',
-              source,
-              count=1
-          )
-
-          match = re.search(r'android\\s*\\{', source)
-          if not match:
-              raise SystemExit("Could not find the android { } block in app/build.gradle")
-
-          config = """android {
+          // CI JVM target configuration
+          android {
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
                   targetCompatibility JavaVersion.VERSION_17
@@ -194,14 +189,16 @@ jobs:
               kotlinOptions {
                   jvmTarget = '17'
               }
-          """
-          source = source[:match.start()] + config + source[match.end():]
-          path.write_text(source)
-          print("Configured Java and Kotlin JVM targets to 17.")
-          PY
+          }
+          EOF
+          else
+            echo "No app Gradle build file found."
+            find . -maxdepth 3 -type f -name 'build.gradle*' -print
+            exit 1
+          fi
 
-          grep -A8 -n "compileOptions" android/app/build.gradle
-          grep -A3 -n "kotlinOptions" android/app/build.gradle
+          echo "Updated $FILE:"
+          tail -20 "$FILE"
 
       - name: Commit extracted Android and Rust source to repository
         shell: bash
