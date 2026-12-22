@@ -40,6 +40,7 @@ class MainActivity : Activity() {
     private external fun nativeResizeRenderer(width: Int, height: Int)
     private external fun nativeRenderFrame()
     private external fun nativeCameraGesture(deltaX: Float, deltaY: Float, zoomFactor: Float)
+    private external fun nativeResetCamera()
     private external fun nativePingServer(address: String): String
 
     private val networkExecutor = Executors.newSingleThreadExecutor()
@@ -570,8 +571,35 @@ class MainActivity : Activity() {
             12f, MUTED
         ).apply {
             gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, dp(8))
+            setPadding(0, dp(8), 0, dp(5))
         })
+        val cameraControls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(3), 0, dp(7))
+        }
+        fun cameraButton(label: String, action: () -> Unit): Button =
+            Button(this).apply {
+                text = label
+                textSize = 12f
+                isAllCaps = false
+                setTextColor(TEXT)
+                background = panelBackground(PANEL, 12)
+                setOnClickListener { action() }
+            }
+        cameraControls.addView(cameraButton("−  ZOOM OUT") {
+            glView.queueEvent { nativeCameraGesture(0f, 0f, 0.82f) }
+        }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(5) })
+        cameraControls.addView(cameraButton("RESET VIEW") {
+            glView.queueEvent { nativeResetCamera() }
+        }, LinearLayout.LayoutParams(0, dp(42), 1f).apply {
+            leftMargin = dp(5)
+            rightMargin = dp(5)
+        })
+        cameraControls.addView(cameraButton("+  ZOOM IN") {
+            glView.queueEvent { nativeCameraGesture(0f, 0f, 1.22f) }
+        }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(5) })
+        page.addView(cameraControls, LinearLayout.LayoutParams(-1, dp(48)))
         glView = GLSurfaceView(this).apply {
             setEGLContextClientVersion(3)
             setRenderer(NativeRenderer())
