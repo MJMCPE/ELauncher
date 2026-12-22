@@ -220,7 +220,7 @@ class MainActivity : Activity() {
             background = panelBackground(0xFFFFA45B.toInt(), 14)
             isEnabled = !downloadInProgress
             setOnClickListener {
-                if (engineLoaded && !updateAvailable) showPreview() else startEngineDownload()
+                if (engineLoaded && !updateAvailable) showMinecraftMenu() else startEngineDownload()
             }
         }
         downloadButton = actionButton
@@ -422,6 +422,66 @@ class MainActivity : Activity() {
         val minutes = seconds / 60L
         val remainder = seconds % 60L
         return if (minutes > 0L) "${minutes}m ${remainder}s" else "${remainder}s"
+    }
+
+    private fun showMinecraftMenu() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(24), dp(16), dp(24), dp(16))
+            setBackgroundColor(0xFF202B35.toInt())
+        }
+        root.addView(text("MINECRAFT", 34f, TEXT, true).apply {
+            gravity = Gravity.CENTER
+            setShadowLayer(dp(3).toFloat(), 2f, 2f, Color.BLACK)
+        })
+        root.addView(text("JAVA EDITION 1.8.8  ·  RUST EDITION", 11f, 0xFFFFA45B.toInt(), true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(3), 0, dp(18))
+        })
+        val buttons = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+        }
+        fun menuButton(label: String, enabled: Boolean = true, action: () -> Unit) {
+            val button = Button(this).apply {
+                text = label
+                isAllCaps = false
+                textSize = 15f
+                setTextColor(TEXT)
+                background = panelBackground(PANEL, 8)
+                isEnabled = enabled
+                alpha = if (enabled) 1f else 0.45f
+                setOnClickListener { action() }
+            }
+            buttons.addView(button, LinearLayout.LayoutParams(dp(290), dp(46)).apply {
+                bottomMargin = dp(7)
+            })
+        }
+        menuButton("Singleplayer") {
+            showInfoPage(
+                "Singleplayer",
+                "The singleplayer menu is being prepared. The Rust engine now has the first block registry, 16×256×16 chunk storage and player movement state.\n\nNext: world generation, chunk meshing, collision and save files.",
+                "WORLD ENGINE · IN DEVELOPMENT"
+            )
+        }
+        menuButton("Multiplayer") { showMultiplayerPage() }
+        menuButton("Minecraft Realms", false) {}
+        menuButton("Options...") {
+            showInfoPage(
+                "Options",
+                "Controls, video settings, sound, language and resource-pack settings will be added as the game systems are implemented.",
+                "SETTINGS · PLANNED"
+            )
+        }
+        menuButton("Renderer Preview") { showPreview() }
+        menuButton("Quit Game") { finish() }
+        root.addView(buttons)
+        root.addView(text("Not an official Mojang product · Development build", 10f, MUTED).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(12), 0, 0)
+        })
+        setContentView(root)
     }
 
     private fun showMultiplayerPage() {
