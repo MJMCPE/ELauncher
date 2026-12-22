@@ -12,6 +12,8 @@ static mut TEXTURE: u32 = 0;
 static mut VERTEX_COUNT: i32 = 0;
 static mut READY: bool = false;
 static mut FRAME: f32 = 0.0;
+static mut PITCH: f32 = -0.18;
+static mut ZOOM: f32 = 1.0;
 static mut ASPECT: f32 = 1.0;
 
 // Vertex layout: position.xyz + atlas uv.
@@ -181,7 +183,9 @@ pub fn initialize() -> bool {
         TEXTURE = texture;
         VERTEX_COUNT = count;
         READY = true;
-        FRAME = 0.0;
+        FRAME = 0.55;
+        PITCH = -0.18;
+        ZOOM = 1.0;
         gl::Enable(gl::DEPTH_TEST);
         gl::DepthFunc(gl::LEQUAL);
         gl::ClearColor(0.43, 0.68, 0.88, 1.0);
@@ -214,8 +218,8 @@ fn multiply(a: [f32; 16], b: [f32; 16]) -> [f32; 16] {
     out
 }
 
-fn make_mvp(angle: f32, aspect: f32) -> [f32; 16] {
-    let (s, c) = angle.sin_cos();
+fn make_mvp(angle: f32, pitch: f32, zoom: f32, aspect: f32) -> [f32; 16] {
+    let (s, c) = pitch.sin_cos();
     let (sy, cy) = (angle * 0.35).sin_cos();
     let rotation_y = [
         cy,0.0,-sy,0.0, 0.0,1.0,0.0,0.0, sy,0.0,cy,0.0, 0.0,0.0,0.0,1.0
@@ -235,7 +239,7 @@ fn make_mvp(angle: f32, aspect: f32) -> [f32; 16] {
     ];
     let view = [
         1.0,0.0,0.0,0.0, 0.0,1.0,0.0,0.0,
-        0.0,0.0,1.0,0.0, 0.0,-2.8,-25.0,1.0
+        0.0,0.0,1.0,0.0, 0.0,-2.8,-(25.0 / zoom.clamp(0.45, 3.5)),1.0
     ];
     multiply(projection, multiply(view, model))
 }
@@ -249,12 +253,21 @@ pub fn resize(width: i32, height: i32) {
     }
 }
 
+pub fn camera_gesture(delta_x: f32, delta_y: f32, zoom_factor: f32) {
+    unsafe {
+        FRAME += delta_x.clamp(-1.0, 1.0);
+        PITCH = (PITCH + delta_y.clamp(-1.0, 1.0)).clamp(-1.15, 1.15);
+        if zoom_factor.is_finite() && zoom_factor > 0.0 {
+            ZOOM = (ZOOM * zoom_factor).clamp(0.45, 3.5);
+        }
+    }
+}
+
 pub fn render_frame() {
     unsafe {
         gl::Clear(gl::COLOR_BUFFER_BIT | gl::DEPTH_BUFFER_BIT);
         if !READY { return; }
-        FRAME += 0.0025;
-        let mvp = make_mvp(FRAME, ASPECT);
+        let mvp = make_mvp(FRAME, PITCH, ZOOM, ASPECT);
         gl::UseProgram(PROGRAM);
         let location = gl::GetUniformLocation(PROGRAM, b"u_mvp\0".as_ptr() as *const gl::types::GLchar);
         gl::UniformMatrix4fv(location, 1, gl::FALSE, mvp.as_ptr());
