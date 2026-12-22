@@ -371,8 +371,10 @@ class MainActivity : Activity() {
         }
         page.addView(addressInput, LinearLayout.LayoutParams(-1, dp(52)))
         val pingButton = Button(this).apply {
-            text = "PING SERVER"
+            text = if (engineLoaded) "PING SERVER" else "DOWNLOAD ENGINE FIRST"
             isAllCaps = false
+            isEnabled = engineLoaded
+            alpha = if (engineLoaded) 1.0f else 0.55f
             setTextColor(0xFF21170F.toInt())
             background = panelBackground(0xFFFFA45B.toInt(), 12)
         }
