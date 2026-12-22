@@ -10,10 +10,14 @@ import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.os.Handler
+import android.os.Looper
+import java.util.concurrent.Executors
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
@@ -32,6 +36,10 @@ class MainActivity : Activity() {
     private external fun nativeInitRenderer(): Boolean
     private external fun nativeResizeRenderer(width: Int, height: Int)
     private external fun nativeRenderFrame()
+    private external fun nativePingServer(address: String): String
+
+    private val networkExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     private lateinit var glView: GLSurfaceView
 
@@ -202,11 +210,7 @@ class MainActivity : Activity() {
             "Versions & multiplayer",
             "Connect to standard Minecraft Java Edition 1.8.8 servers over TCP.",
             "PLANNED",
-            { showInfoPage(
-                "Versions & multiplayer",
-                "Selected target: Minecraft Java Edition 1.8.8 (protocol 47).\n\nConnection: ordinary TCP to Java servers. Enter a hostname or host:port; the default port is 25565.\n\nThe Rust adapter now validates server addresses. TCP connection, status ping, login/authentication and gameplay packets are still being implemented. Eaglercraft WebSocket gateways are not supported.",
-                "JAVA TCP · IN DEVELOPMENT"
-            ) }
+            { showMultiplayerPage() }
         ), LinearLayout.LayoutParams(-1, 0, 1f))
         right.addView(text(
             "EARLY DEVELOPMENT BUILD  ·  PREVIEW ONLY — NOT PLAYABLE MINECRAFT",
@@ -219,6 +223,93 @@ class MainActivity : Activity() {
         rightScroll.addView(right)
         page.addView(left, LinearLayout.LayoutParams(0, -1, 0.92f))
         page.addView(rightScroll, LinearLayout.LayoutParams(0, -1, 1.08f))
+        setContentView(page)
+    }
+
+
+    private fun showMultiplayerPage() {
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(18), dp(20), dp(18))
+            setBackgroundColor(BG)
+        }
+        val back = Button(this).apply {
+            text = "←  Back to Minecraft 1.8.8 Rust Edition"
+            isAllCaps = false
+            setTextColor(TEXT)
+            background = panelBackground(PANEL)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, LinearLayout.LayoutParams(-1, dp(48)))
+        page.addView(text("JAVA EDITION MULTIPLAYER", 22f, TEXT, true).apply {
+            setPadding(0, dp(24), 0, dp(6))
+        })
+        page.addView(text("Protocol 47 · TCP · Default port 25565", 12f, ACCENT, true)
+            .apply { setPadding(0, 0, 0, dp(16)) })
+
+        val addressInput = EditText(this).apply {
+            hint = "Server address (example.org:25565)"
+            setHintTextColor(MUTED)
+            setTextColor(TEXT)
+            textSize = 15f
+            singleLine = true
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = panelBackground(PANEL_ALT, 12)
+        }
+        page.addView(addressInput, LinearLayout.LayoutParams(-1, dp(52)))
+        val pingButton = Button(this).apply {
+            text = "PING SERVER"
+            isAllCaps = false
+            setTextColor(0xFF21170F.toInt())
+            background = panelBackground(0xFFFFA45B.toInt(), 12)
+        }
+        page.addView(pingButton, LinearLayout.LayoutParams(-1, dp(48)).apply {
+            topMargin = dp(12)
+        })
+        val result = text(
+            "Enter a Java server address to check whether it responds to a 1.8.8 status ping.",
+            13f, MUTED
+        ).apply {
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = panelBackground()
+            setLineSpacing(dp(4).toFloat(), 1.0f)
+        }
+        page.addView(result, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(12)
+        })
+        page.addView(text(
+            "Status ping does not log you in. Account authentication, joining worlds and gameplay are not implemented yet.",
+            11f, MUTED
+        ).apply { setPadding(dp(4), dp(14), dp(4), 0) })
+
+        pingButton.setOnClickListener {
+            val address = addressInput.text.toString().trim()
+            if (address.isEmpty()) {
+                addressInput.error = "Enter a server address"
+                return@setOnClickListener
+            }
+            pingButton.isEnabled = false
+            pingButton.text = "CONNECTING..."
+            result.text = "Connecting to $address"
+            networkExecutor.execute {
+                val response = try {
+                    nativePingServer(address)
+                } catch (error: Exception) {
+                    "ERROR\n${error.message ?: "Native status ping failed"}"
+                }
+                mainHandler.post {
+                    pingButton.isEnabled = true
+                    pingButton.text = "PING SERVER"
+                    if (response.startsWith("OK\n")) {
+                        result.setTextColor(ACCENT)
+                        result.text = "SERVER ONLINE\n" + response.substring(3)
+                    } else {
+                        result.setTextColor(0xFFFF9B83.toInt())
+                        result.text = response.removePrefix("ERROR\n")
+                    }
+                }
+            }
+        }
         setContentView(page)
     }
 
