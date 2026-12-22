@@ -310,7 +310,15 @@ class MainActivity : Activity() {
                 }
             }
         }
-        setContentView(page)
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = true
+        }
+        scroll.addView(page, ScrollView.LayoutParams(
+            ScrollView.LayoutParams.MATCH_PARENT,
+            ScrollView.LayoutParams.WRAP_CONTENT
+        ))
+        setContentView(scroll)
     }
 
     private fun showInfoPage(title: String, details: String, status: String) {
