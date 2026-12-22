@@ -172,27 +172,35 @@ jobs:
             exit 1
           fi
 
-      - name: Force Java and Kotlin JVM target to 17
+      - name: Configure Java and Kotlin JVM target to 17
         shell: bash
         run: |
           set -euo pipefail
 
-          cat >> android/app/build.gradle <<'EOF'
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
 
-          // CI override: align Java and Kotlin compiler targets.
-          tasks.withType(JavaCompile).configureEach {
-              sourceCompatibility = JavaVersion.VERSION_17
-              targetCompatibility = JavaVersion.VERSION_17
-          }
+          path = Path("android/app/build.gradle")
+          source = path.read_text()
 
-          tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
-              kotlinOptions {
-                  jvmTarget = "17"
+          if "sourceCompatibility JavaVersion.VERSION_17" not in source:
+              match = re.search(r'android\\s*\\{', source)
+              if not match:
+                  raise SystemExit("Could not find the android { } block in app/build.gradle")
+              block = """android {
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
               }
-          }
-          EOF
+          """
+              source = source[:match.start()] + block + source[match.end():]
 
-          echo "Java and Kotlin targets forced to JVM 17."
+          path.write_text(source)
+          print("Configured Android Java compileOptions for JVM 17.")
+          PY
+
+          grep -A4 -n "compileOptions" android/app/build.gradle
 
       - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
