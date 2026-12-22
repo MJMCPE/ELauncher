@@ -41,3 +41,9 @@ Implementation sequence:
 ## Current status
 
 The native renderer draws a 3D development preview, not Minecraft terrain. Java address parsing, VarInt/framing primitives, and unauthenticated TCP status ping are implemented. Multiplayer is not yet playable: authenticated login, play-state packets, world loading and gameplay remain unimplemented. Resource packs and external shader packs are also not implemented.
+
+## Initial game-state foundation
+
+The Rust engine now defines a small protocol-47-era legacy block ID registry, 16×256×16 chunk-column storage, and a first-person player state with yaw/pitch and basic gravity/horizontal movement integration. These are data/model foundations only: there is not yet a chunk decoder, collision solver, terrain generator, persistence layer, texture loader for authentic 1.8.8 assets, or playable world.
+
+The Android client now routes Play to a Minecraft-style game menu with Singleplayer, Multiplayer, Minecraft Realms (disabled), Options, Renderer Preview, and Quit Game. Singleplayer and Options are clearly marked as in development; the renderer preview is not represented as gameplay.
