@@ -148,10 +148,14 @@ class MainActivity : Activity() {
         })
         versionPanel.addView(text("Java Edition  ·  Protocol 47 target", 10f, MUTED))
         hero.addView(versionPanel)
+        hero.addView(text(
+            "Current build opens the native renderer preview. Full gameplay is still in development.",
+            10f, MUTED
+        ).apply { setPadding(0, dp(10), 0, 0) })
 
         val play = Button(this).apply {
-            text = "OPEN 3D PREVIEW"
-            textSize = 13f
+            text = "▶  PLAY"
+            textSize = 16f
             setTextColor(0xFF21170F.toInt())
             isAllCaps = false
             typeface = Typeface.DEFAULT_BOLD
