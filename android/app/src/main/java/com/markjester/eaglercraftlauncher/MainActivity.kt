@@ -89,7 +89,7 @@ class MainActivity : Activity() {
                     updateAvailable = !engineLoaded ||
                         (installedEngineVersion != "unknown" && latest != installedEngineVersion)
                     if (updateAvailable) {
-                        downloadButton?.text = "⬇  UPDATE ENGINE  ·  $latest"
+                        downloadButton?.text = if (engineLoaded) "⬇  UPDATE ENGINE  ·  $latest" else "⬇  DOWNLOAD ENGINE  ·  $latest"
                         downloadButton?.isEnabled = true
                         downloadStatus?.text = if (engineLoaded) {
                             "Update available: $installedEngineVersion → $latest"
