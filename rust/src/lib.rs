@@ -1,4 +1,4 @@
-use jni::objects::{JClass, JObject};
+use jni::objects::JObject;
 use jni::sys::{jboolean, jint, jstring, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
 
@@ -6,7 +6,7 @@ pub mod engine;
 
 #[no_mangle]
 pub extern "system" fn Java_com_markjester_eaglercraftlauncher_MainActivity_nativeEngineStatus(
-    mut env: JNIEnv,
+    env: JNIEnv,
     _this: JObject,
 ) -> jstring {
     let output = env
