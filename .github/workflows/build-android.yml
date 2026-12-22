@@ -84,6 +84,14 @@ jobs:
 
           echo "Found project: $PROJECT_ROOT"
 
+          # Prefer source folders already committed to the repository.
+          # This prevents the starter ZIP from overwriting later source updates.
+          if [ -f "$GITHUB_WORKSPACE/android/app/build.gradle" ] && \
+             [ -f "$GITHUB_WORKSPACE/rust/Cargo.toml" ]; then
+            echo "Using committed Android and Rust source folders."
+            exit 0
+          fi
+
           rm -rf "$GITHUB_WORKSPACE/android" "$GITHUB_WORKSPACE/rust"
 
           cp -a "$PROJECT_ROOT/android" "$GITHUB_WORKSPACE/android"
