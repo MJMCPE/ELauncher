@@ -42,6 +42,8 @@ class MainActivity : Activity() {
     private val networkExecutor = Executors.newSingleThreadExecutor()
     private var engineLoaded = false
     private var installedEngineVersion = ""
+    private var latestEngineVersion = ""
+    private var updateAvailable = false
     private var downloadInProgress = false
     private var downloadButton: Button? = null
     private var downloadProgress: ProgressBar? = null
@@ -59,13 +61,57 @@ class MainActivity : Activity() {
             try {
                 System.load(installedLibrary.absolutePath)
                 engineLoaded = true
-                installedEngineVersion = "installed"
+                installedEngineVersion = try {
+                    val metadata = java.io.File(filesDir, "engine/current/version.json")
+                    if (metadata.isFile) org.json.JSONObject(metadata.readText()).optString("version", "unknown")
+                    else "unknown"
+                } catch (_: Exception) { "unknown" }
             } catch (error: UnsatisfiedLinkError) {
                 Log.e("ELauncher", "Installed Rust engine could not be loaded", error)
                 Toast.makeText(this, "Installed engine is damaged. Download it again.", Toast.LENGTH_LONG).show()
             }
         }
         showHome()
+        checkForEngineUpdates()
+    }
+
+    private fun checkForEngineUpdates() {
+        downloadStatus?.text = if (engineLoaded) {
+            "Installed engine $installedEngineVersion · checking for updates..."
+        } else {
+            "Checking for the latest Rust engine..."
+        }
+        networkExecutor.execute {
+            try {
+                val latest = EngineInstaller.latestVersion()
+                mainHandler.post {
+                    latestEngineVersion = latest
+                    updateAvailable = !engineLoaded ||
+                        (installedEngineVersion != "unknown" && latest != installedEngineVersion)
+                    if (updateAvailable) {
+                        downloadButton?.text = "⬇  UPDATE ENGINE  ·  $latest"
+                        downloadButton?.isEnabled = true
+                        downloadStatus?.text = if (engineLoaded) {
+                            "Update available: $installedEngineVersion → $latest"
+                        } else {
+                            "Latest engine available: $latest"
+                        }
+                    } else {
+                        downloadButton?.text = "▶  PLAY"
+                        downloadButton?.isEnabled = true
+                        downloadStatus?.text = "Engine up to date · $installedEngineVersion"
+                    }
+                }
+            } catch (error: Exception) {
+                mainHandler.post {
+                    downloadStatus?.text = if (engineLoaded) {
+                        "Engine $installedEngineVersion · update check unavailable"
+                    } else {
+                        "No engine installed · tap DOWNLOAD ENGINE to retry"
+                    }
+                }
+            }
+        }
     }
 
     private fun dp(value: Int): Int =
@@ -159,7 +205,7 @@ class MainActivity : Activity() {
             background = panelBackground(0xFFFFA45B.toInt(), 14)
             isEnabled = !downloadInProgress
             setOnClickListener {
-                if (engineLoaded) showPreview() else startEngineDownload()
+                if (engineLoaded && !updateAvailable) showPreview() else startEngineDownload()
             }
         }
         downloadButton = actionButton
@@ -272,7 +318,7 @@ class MainActivity : Activity() {
 
 
     private fun startEngineDownload() {
-        if (downloadInProgress || engineLoaded) return
+        if (downloadInProgress) return
         downloadInProgress = true
         downloadButton?.isEnabled = false
         downloadButton?.text = "DOWNLOADING..."
@@ -302,11 +348,27 @@ class MainActivity : Activity() {
                     mainHandler.post {
                         try {
                             System.load(library.absolutePath)
-                            engineLoaded = true
+                            val wasUpdating = engineLoaded
                             installedEngineVersion = version
+                            latestEngineVersion = version
+                            updateAvailable = false
                             downloadInProgress = false
-                            Toast.makeText(this, "Rust engine $version installed", Toast.LENGTH_LONG).show()
-                            showHome()
+                            if (wasUpdating) {
+                                // The old native library is already mapped in this process.
+                                // Restart before loading the replaced library.
+                                downloadButton?.isEnabled = true
+                                downloadButton?.text = "RESTART LAUNCHER"
+                                downloadButton?.setOnClickListener {
+                                    Toast.makeText(this, "Close and reopen ELauncher to activate engine $version", Toast.LENGTH_LONG).show()
+                                }
+                                downloadStatus?.text = "Engine $version installed. Close and reopen the launcher to activate it."
+                                Toast.makeText(this, "Engine updated. Restart ELauncher to activate $version", Toast.LENGTH_LONG).show()
+                            } else {
+                                System.load(library.absolutePath)
+                                engineLoaded = true
+                                Toast.makeText(this, "Rust engine $version installed", Toast.LENGTH_LONG).show()
+                                showHome()
+                            }
                         } catch (error: UnsatisfiedLinkError) {
                             downloadInProgress = false
                             downloadButton?.isEnabled = true
