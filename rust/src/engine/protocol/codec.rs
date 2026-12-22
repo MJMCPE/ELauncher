@@ -27,6 +27,9 @@ pub fn decode_varint(input: &[u8]) -> Result<Option<(i32, usize)>, &'static str>
             Some(byte) => *byte,
             None => return Ok(None),
         };
+        if index == 4 && byte & 0xF0 != 0 {
+            return Err("VarInt exceeds 32 bits");
+        }
         result |= ((byte & 0x7F) as u32) << (index * 7);
         if byte & 0x80 == 0 {
             return Ok(Some((result as i32, index + 1)));
@@ -99,6 +102,7 @@ mod tests {
     #[test]
     fn rejects_overlong_varint() {
         assert!(decode_varint(&[0x80, 0x80, 0x80, 0x80, 0x80]).is_err());
+        assert!(decode_varint(&[0xFF, 0xFF, 0xFF, 0xFF, 0x7F]).is_err());
     }
 
     #[test]
