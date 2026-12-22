@@ -12,6 +12,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -23,7 +24,6 @@ import javax.microedition.khronos.opengles.GL10
 
 class MainActivity : Activity() {
     companion object {
-        init { System.loadLibrary("eaglercraft_android_native") }
         private const val BG = 0xFF10151D.toInt()
         private const val PANEL = 0xFF1B2430.toInt()
         private const val PANEL_ALT = 0xFF222E3C.toInt()
@@ -39,6 +39,12 @@ class MainActivity : Activity() {
     private external fun nativePingServer(address: String): String
 
     private val networkExecutor = Executors.newSingleThreadExecutor()
+    private var engineLoaded = false
+    private var installedEngineVersion = ""
+    private var downloadInProgress = false
+    private var downloadButton: Button? = null
+    private var downloadProgress: ProgressBar? = null
+    private var downloadStatus: TextView? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private lateinit var glView: GLSurfaceView
@@ -47,6 +53,17 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = BG
         window.navigationBarColor = BG
+        val installedLibrary = java.io.File(filesDir, "engine/current/libeaglercraft_android_native.so")
+        if (installedLibrary.isFile) {
+            try {
+                System.load(installedLibrary.absolutePath)
+                engineLoaded = true
+                installedEngineVersion = "installed"
+            } catch (error: UnsatisfiedLinkError) {
+                Log.e("ELauncher", "Installed Rust engine could not be loaded", error)
+                Toast.makeText(this, "Installed engine is damaged. Download it again.", Toast.LENGTH_LONG).show()
+            }
+        }
         showHome()
     }
 
@@ -161,24 +178,47 @@ class MainActivity : Activity() {
             10f, MUTED
         ).apply { setPadding(0, dp(10), 0, 0) })
 
-        val play = Button(this).apply {
-            text = "▶  PLAY"
-            textSize = 16f
+        val actionButton = Button(this).apply {
+            text = if (engineLoaded) "▶  PLAY" else "⬇  DOWNLOAD ENGINE"
+            textSize = 15f
             setTextColor(0xFF21170F.toInt())
             isAllCaps = false
             typeface = Typeface.DEFAULT_BOLD
             background = panelBackground(0xFFFFA45B.toInt(), 14)
-            setOnClickListener { showPreview() }
+            isEnabled = !downloadInProgress
+            setOnClickListener {
+                if (engineLoaded) showPreview() else startEngineDownload()
+            }
         }
-        hero.addView(play, LinearLayout.LayoutParams(-1, dp(48)).apply {
+        downloadButton = actionButton
+        hero.addView(actionButton, LinearLayout.LayoutParams(-1, dp(48)).apply {
             topMargin = dp(13)
+        })
+        val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 1000
+            progress = 0
+            visibility = if (downloadInProgress) View.VISIBLE else View.GONE
+        }
+        downloadProgress = progress
+        hero.addView(progress, LinearLayout.LayoutParams(-1, dp(8)).apply {
+            topMargin = dp(10)
+        })
+        val downloadInfo = text(
+            if (engineLoaded) "Engine installed · $installedEngineVersion"
+            else if (downloadInProgress) "Preparing engine download..."
+            else "Download the latest ARM64 Rust engine to enable the launcher preview.",
+            10f, MUTED
+        )
+        downloadStatus = downloadInfo
+        hero.addView(downloadInfo, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(6)
         })
         left.addView(hero, LinearLayout.LayoutParams(-1, 0, 1f).apply {
             topMargin = dp(18)
             bottomMargin = dp(12)
         })
         left.addView(text("NATIVE CORE  •  ARM64  •  GLES 3.0", 10f, MUTED, true))
-        left.addView(text("Status: " + nativeEngineStatus(), 10f, 0xFFFFA45B.toInt()).apply {
+        left.addView(text("Status: " + if (engineLoaded) nativeEngineStatus() else "Engine not installed", 10f, 0xFFFFA45B.toInt()).apply {
             setPadding(0, dp(6), 0, 0)
         })
 
@@ -226,6 +266,79 @@ class MainActivity : Activity() {
         setContentView(page)
     }
 
+
+    private fun startEngineDownload() {
+        if (downloadInProgress || engineLoaded) return
+        downloadInProgress = true
+        downloadButton?.isEnabled = false
+        downloadButton?.text = "DOWNLOADING..."
+        downloadProgress?.visibility = View.VISIBLE
+        downloadProgress?.progress = 0
+        downloadStatus?.text = "Checking GitHub release..."
+        networkExecutor.execute {
+            EngineInstaller.install(
+                this,
+                onProgress = { progress ->
+                    mainHandler.post {
+                        val percent = if (progress.total > 0L) {
+                            ((progress.downloaded * 1000L) / progress.total).toInt().coerceIn(0, 1000)
+                        } else 0
+                        downloadProgress?.progress = percent
+                        val totalText = if (progress.total > 0L) formatBytes(progress.total) else "unknown size"
+                        val etaText = if (progress.total > 0L) formatEta(progress.secondsRemaining) else "calculating..."
+                        downloadStatus?.text =
+                            "engine-android-arm64.zip · ${formatBytes(progress.downloaded)} / $totalText\n" +
+                            "${formatBytes(progress.bytesPerSecond)}/s · ETA $etaText"
+                    }
+                },
+                onStage = { stage ->
+                    mainHandler.post { downloadStatus?.text = stage }
+                },
+                onSuccess = { library, version ->
+                    mainHandler.post {
+                        try {
+                            System.load(library.absolutePath)
+                            engineLoaded = true
+                            installedEngineVersion = version
+                            downloadInProgress = false
+                            Toast.makeText(this, "Rust engine $version installed", Toast.LENGTH_LONG).show()
+                            showHome()
+                        } catch (error: UnsatisfiedLinkError) {
+                            downloadInProgress = false
+                            downloadButton?.isEnabled = true
+                            downloadButton?.text = "RETRY DOWNLOAD"
+                            downloadStatus?.text = "Engine installed but could not load: ${error.message}"
+                            Toast.makeText(this, "Engine load failed", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
+                onError = { message ->
+                    mainHandler.post {
+                        downloadInProgress = false
+                        downloadButton?.isEnabled = true
+                        downloadButton?.text = "↻  RETRY DOWNLOAD"
+                        downloadProgress?.visibility = View.GONE
+                        downloadStatus?.text = "Download failed: $message"
+                        Toast.makeText(this, "Engine download failed", Toast.LENGTH_LONG).show()
+                    }
+                }
+            )
+        }
+    }
+
+    private fun formatBytes(bytes: Long): String {
+        if (bytes < 1024L) return "$bytes B"
+        val kb = bytes / 1024.0
+        if (kb < 1024.0) return String.format(java.util.Locale.US, "%.1f KB", kb)
+        return String.format(java.util.Locale.US, "%.2f MB", kb / 1024.0)
+    }
+
+    private fun formatEta(seconds: Long): String {
+        if (seconds <= 0L) return "under 1s"
+        val minutes = seconds / 60L
+        val remainder = seconds % 60L
+        return if (minutes > 0L) "${minutes}m ${remainder}s" else "${remainder}s"
+    }
 
     private fun showMultiplayerPage() {
         val page = LinearLayout(this).apply {
