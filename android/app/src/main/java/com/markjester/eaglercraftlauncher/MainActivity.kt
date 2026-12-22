@@ -208,8 +208,8 @@ class MainActivity : Activity() {
         ), LinearLayout.LayoutParams(-1, 0, 1f).apply { bottomMargin = gap })
         right.addView(sectionCard(
             "Versions & multiplayer",
-            "Connect to standard Minecraft Java Edition 1.8.8 servers over TCP.",
-            "PLANNED",
+            "Check Java Edition 1.8.8 server availability using a protocol-47 TCP status ping.",
+            "STATUS PING",
             { showMultiplayerPage() }
         ), LinearLayout.LayoutParams(-1, 0, 1f))
         right.addView(text(
