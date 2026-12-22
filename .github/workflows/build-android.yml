@@ -94,23 +94,6 @@ jobs:
           test -f android/app/build.gradle
           test -f rust/Cargo.toml
 
-      - name: Commit extracted Android and Rust source to repository
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-          git add android rust
-
-          if git diff --cached --quiet; then
-            echo "Extracted source folders are already up to date."
-          else
-            git commit -m "Add extracted Android and Rust source"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          fi
-
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
@@ -184,23 +167,58 @@ jobs:
           path = Path("android/app/build.gradle")
           source = path.read_text()
 
-          if "sourceCompatibility JavaVersion.VERSION_17" not in source:
-              match = re.search(r'android\\s*\\{', source)
-              if not match:
-                  raise SystemExit("Could not find the android { } block in app/build.gradle")
-              block = """android {
+          # Remove any existing compileOptions/kotlinOptions blocks first,
+          # then insert one consistent configuration inside the existing android block.
+          source = re.sub(
+              r'\\n\\s*compileOptions\\s*\\{[^}]*\\}',
+              '',
+              source,
+              count=1
+          )
+          source = re.sub(
+              r'\\n\\s*kotlinOptions\\s*\\{[^}]*\\}',
+              '',
+              source,
+              count=1
+          )
+
+          match = re.search(r'android\\s*\\{', source)
+          if not match:
+              raise SystemExit("Could not find the android { } block in app/build.gradle")
+
+          config = """android {
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
                   targetCompatibility JavaVersion.VERSION_17
               }
+              kotlinOptions {
+                  jvmTarget = '17'
+              }
           """
-              source = source[:match.start()] + block + source[match.end():]
-
+          source = source[:match.start()] + config + source[match.end():]
           path.write_text(source)
-          print("Configured Android Java compileOptions for JVM 17.")
+          print("Configured Java and Kotlin JVM targets to 17.")
           PY
 
-          grep -A4 -n "compileOptions" android/app/build.gradle
+          grep -A8 -n "compileOptions" android/app/build.gradle
+          grep -A3 -n "kotlinOptions" android/app/build.gradle
+
+      - name: Commit extracted Android and Rust source to repository
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add android rust
+
+          if git diff --cached --quiet; then
+            echo "Extracted source folders are already up to date."
+          else
+            git commit -m "Add extracted Android and Rust source"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
 
       - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
