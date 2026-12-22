@@ -8,17 +8,24 @@ extern "C" {
 
 static mut PROGRAM: u32 = 0;
 static mut VBO: u32 = 0;
+static mut TEXTURE: u32 = 0;
 static mut VERTEX_COUNT: i32 = 0;
 static mut READY: bool = false;
 static mut FRAME: f32 = 0.0;
 static mut ASPECT: f32 = 1.0;
 
-// A small generated voxel terrain preview. Each vertex stores xyz + rgb.
-fn push_quad(out: &mut Vec<f32>, points: [[f32; 3]; 4], color: [f32; 3]) {
+// Vertex layout: position.xyz + atlas uv.
+fn push_quad(out: &mut Vec<f32>, points: [[f32; 3]; 4], tile: usize) {
     let order = [0usize, 1, 2, 0, 2, 3];
+    let inset = 0.5 / 48.0;
+    let u0 = tile as f32 / 3.0 + inset;
+    let u1 = (tile as f32 + 1.0) / 3.0 - inset;
+    let v0 = inset;
+    let v1 = 1.0 - inset;
+    let uv = [[u0,v0], [u0,v1], [u1,v1], [u1,v0]];
     for index in order {
         out.extend_from_slice(&points[index]);
-        out.extend_from_slice(&color);
+        out.extend_from_slice(&uv[index]);
     }
 }
 
@@ -41,50 +48,80 @@ fn build_terrain() -> Vec<f32> {
             let x1 = x0 + BLOCK;
             let z0 = (z as f32 - SIZE as f32 * 0.5) * BLOCK;
             let z1 = z0 + BLOCK;
-            let y = h as f32 * BLOCK;
-
-            // Grass top face.
+            let top = h as f32 * BLOCK;
             push_quad(&mut vertices, [
-                [x0,y,z0], [x0,y,z1], [x1,y,z1], [x1,y,z0]
-            ], [0.30, 0.68, 0.27]);
+                [x0,top,z0], [x0,top,z1], [x1,top,z1], [x1,top,z0]
+            ], 0);
 
-            // Only expose the vertical faces where a neighboring column is lower.
             let neighbors = [
-                (x - 1, z, [[x0,0.0,z0],[x0,0.0,z1],[x0,y,z1],[x0,y,z0]], [0.42,0.29,0.17]),
-                (x + 1, z, [[x1,0.0,z1],[x1,0.0,z0],[x1,y,z0],[x1,y,z1]], [0.50,0.34,0.20]),
-                (x, z - 1, [[x1,0.0,z0],[x0,0.0,z0],[x0,y,z0],[x1,y,z0]], [0.45,0.31,0.18]),
-                (x, z + 1, [[x0,0.0,z1],[x1,0.0,z1],[x1,y,z1],[x0,y,z1]], [0.38,0.26,0.15]),
+                (x - 1, z, [[x0,0.0,z0],[x0,0.0,z1],[x0,top,z1],[x0,top,z0]]),
+                (x + 1, z, [[x1,0.0,z1],[x1,0.0,z0],[x1,top,z0],[x1,top,z1]]),
+                (x, z - 1, [[x1,0.0,z0],[x0,0.0,z0],[x0,top,z0],[x1,top,z0]]),
+                (x, z + 1, [[x0,0.0,z1],[x1,0.0,z1],[x1,top,z1],[x0,top,z1]]),
             ];
 
-            for (nx, nz, face, side_color) in neighbors {
+            for (nx, nz, face) in neighbors {
                 let neighbor = if nx < 0 || nz < 0 || nx >= SIZE || nz >= SIZE {
                     0
                 } else {
                     terrain_height(nx, nz)
                 };
                 if neighbor < h {
-                    let lower = neighbor as f32 * BLOCK;
-                    let mut visible = face;
-                    visible[0][1] = lower;
-                    visible[1][1] = lower;
-                    // Add a grass rim at the top and dirt/stone below it.
-                    let rim = BLOCK.min(y - lower);
-                    let rim_bottom = y - rim;
-                    let mut upper = visible;
-                    upper[0][1] = rim_bottom;
-                    upper[1][1] = rim_bottom;
-                    push_quad(&mut vertices, upper, side_color);
-                    if rim_bottom > lower {
-                        let mut lower_face = visible;
-                        lower_face[2][1] = rim_bottom;
-                        lower_face[3][1] = rim_bottom;
-                        push_quad(&mut vertices, lower_face, [0.34,0.25,0.17]);
+                    let low = neighbor as f32 * BLOCK;
+                    let grass_depth = BLOCK * 0.22;
+                    let grass_bottom = (top - grass_depth).max(low);
+                    let mut grass = face;
+                    grass[0][1] = grass_bottom;
+                    grass[1][1] = grass_bottom;
+                    grass[2][1] = top;
+                    grass[3][1] = top;
+                    push_quad(&mut vertices, grass, 2);
+
+                    if grass_bottom > low {
+                        let mut dirt = face;
+                        dirt[0][1] = low;
+                        dirt[1][1] = low;
+                        dirt[2][1] = grass_bottom;
+                        dirt[3][1] = grass_bottom;
+                        push_quad(&mut vertices, dirt, 1);
                     }
                 }
             }
         }
     }
     vertices
+}
+
+// Build a tiny pixel-art atlas at runtime: grass top, dirt, and grass side.
+// This is a development placeholder, not Mojang's original texture artwork.
+fn build_texture_atlas() -> Vec<u8> {
+    let mut pixels = vec![0u8; 48 * 16 * 4];
+    for y in 0..16usize {
+        for x in 0..48usize {
+            let tile = x / 16;
+            let local_x = x % 16;
+            let seed = (local_x * 37 + y * 19 + tile * 53 + (local_x * y * 7)) % 17;
+            let variation = (seed as i16 - 8) * 2;
+            let base: [i16; 3] = match tile {
+                0 => [82, 164, 54],
+                1 => [126, 84, 49],
+                _ if y < 4 => [75, 151, 48],
+                _ => [126, 84, 49],
+            };
+            let mut color = [0u8; 4];
+            for channel in 0..3 {
+                color[channel] = (base[channel] + variation).clamp(0, 255) as u8;
+            }
+            if tile == 2 && y == 4 {
+                color = [67, 119, 42, 255];
+            } else {
+                color[3] = 255;
+            }
+            let index = (y * 48 + x) * 4;
+            pixels[index..index + 4].copy_from_slice(&color);
+        }
+    }
+    pixels
 }
 
 pub fn initialize() -> bool {
@@ -95,10 +132,10 @@ pub fn initialize() -> bool {
         });
 
         let vertex_source = CString::new(
-            "#version 300 es\nlayout(location=0) in vec3 position;\nlayout(location=1) in vec3 faceColor;\nuniform mat4 u_mvp;\nout vec3 v_color;\nvoid main(){gl_Position=u_mvp*vec4(position,1.0);v_color=faceColor;}"
+            "#version 300 es\nlayout(location=0) in vec3 position;\nlayout(location=1) in vec2 texCoord;\nuniform mat4 u_mvp;\nout vec2 v_uv;\nvoid main(){gl_Position=u_mvp*vec4(position,1.0);v_uv=texCoord;}"
         ).unwrap();
         let fragment_source = CString::new(
-            "#version 300 es\nprecision mediump float;\nin vec3 v_color;\nout vec4 color;\nvoid main(){color=vec4(v_color,1.0);}"
+            "#version 300 es\nprecision mediump float;\nin vec2 v_uv;\nuniform sampler2D u_atlas;\nout vec4 color;\nvoid main(){color=texture(u_atlas,v_uv);}"
         ).unwrap();
 
         let vertex = compile_shader(gl::VERTEX_SHADER, &vertex_source);
@@ -117,7 +154,7 @@ pub fn initialize() -> bool {
         if linked == 0 { gl::DeleteProgram(program); READY = false; return false; }
 
         let terrain = build_terrain();
-        let count = (terrain.len() / 6) as i32;
+        let count = (terrain.len() / 5) as i32;
         let mut buffer = 0;
         gl::GenBuffers(1, &mut buffer);
         gl::BindBuffer(gl::ARRAY_BUFFER, buffer);
@@ -125,8 +162,23 @@ pub fn initialize() -> bool {
             (terrain.len() * std::mem::size_of::<f32>()) as isize,
             terrain.as_ptr() as *const c_void, gl::STATIC_DRAW);
 
+        let atlas = build_texture_atlas();
+        let mut texture = 0;
+        gl::GenTextures(1, &mut texture);
+        gl::BindTexture(gl::TEXTURE_2D, texture);
+        gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_MIN_FILTER, gl::NEAREST as i32);
+        gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_MAG_FILTER, gl::NEAREST as i32);
+        gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_WRAP_S, gl::CLAMP_TO_EDGE as i32);
+        gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_WRAP_T, gl::CLAMP_TO_EDGE as i32);
+        gl::PixelStorei(gl::UNPACK_ALIGNMENT, 1);
+        gl::TexImage2D(
+            gl::TEXTURE_2D, 0, gl::RGBA as i32, 48, 16, 0,
+            gl::RGBA, gl::UNSIGNED_BYTE, atlas.as_ptr() as *const c_void
+        );
+
         PROGRAM = program;
         VBO = buffer;
+        TEXTURE = texture;
         VERTEX_COUNT = count;
         READY = true;
         FRAME = 0.0;
@@ -206,11 +258,15 @@ pub fn render_frame() {
         gl::UseProgram(PROGRAM);
         let location = gl::GetUniformLocation(PROGRAM, b"u_mvp\0".as_ptr() as *const gl::types::GLchar);
         gl::UniformMatrix4fv(location, 1, gl::FALSE, mvp.as_ptr());
+        let sampler = gl::GetUniformLocation(PROGRAM, b"u_atlas\0".as_ptr() as *const gl::types::GLchar);
+        gl::Uniform1i(sampler, 0);
+        gl::ActiveTexture(gl::TEXTURE0);
+        gl::BindTexture(gl::TEXTURE_2D, TEXTURE);
         gl::BindBuffer(gl::ARRAY_BUFFER, VBO);
         gl::EnableVertexAttribArray(0);
         gl::EnableVertexAttribArray(1);
-        gl::VertexAttribPointer(0, 3, gl::FLOAT, gl::FALSE, 6 * 4, ptr::null());
-        gl::VertexAttribPointer(1, 3, gl::FLOAT, gl::FALSE, 6 * 4, (3 * 4) as *const c_void);
+        gl::VertexAttribPointer(0, 3, gl::FLOAT, gl::FALSE, 5 * 4, ptr::null());
+        gl::VertexAttribPointer(1, 2, gl::FLOAT, gl::FALSE, 5 * 4, (3 * 4) as *const c_void);
         gl::DrawArrays(gl::TRIANGLES, 0, VERTEX_COUNT);
         gl::DisableVertexAttribArray(0);
         gl::DisableVertexAttribArray(1);
