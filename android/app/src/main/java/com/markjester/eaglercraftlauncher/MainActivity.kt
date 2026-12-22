@@ -3,17 +3,29 @@ package com.markjester.eaglercraftlauncher
 import android.app.Activity
 import android.os.Bundle
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.opengl.GLSurfaceView
 import android.util.Log
 import android.view.Gravity
+import android.view.View
+import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
 class MainActivity : Activity() {
     companion object {
         init { System.loadLibrary("eaglercraft_android_native") }
+        private const val BG = 0xFF10151D.toInt()
+        private const val PANEL = 0xFF1B2430.toInt()
+        private const val PANEL_ALT = 0xFF222E3C.toInt()
+        private const val TEXT = 0xFFF3F6FA.toInt()
+        private const val MUTED = 0xFFAAB6C5.toInt()
+        private const val ACCENT = 0xFF9BD36A.toInt()
     }
 
     private external fun nativeEngineStatus(): String
@@ -25,72 +37,221 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = BG
+        window.navigationBarColor = BG
+        showHome()
+    }
 
-        val root = LinearLayout(this).apply {
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
+
+    private fun panelBackground(color: Int = PANEL, radius: Int = 18): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+        }
+
+    private fun text(
+        value: String,
+        size: Float,
+        color: Int = TEXT,
+        bold: Boolean = false
+    ): TextView = TextView(this).apply {
+        text = value
+        textSize = size
+        setTextColor(color)
+        if (bold) setTypeface(typeface, Typeface.BOLD)
+    }
+
+    private fun sectionCard(
+        heading: String,
+        description: String,
+        tag: String
+    ): View {
+        val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(20, 16, 20, 16)
-            setBackgroundColor(Color.rgb(18, 22, 28))
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = panelBackground()
+        }
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        top.addView(
+            text(heading, 17f, TEXT, true),
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        val badge = text(tag, 10f, ACCENT, true).apply {
+            setPadding(dp(9), dp(5), dp(9), dp(5))
+            background = panelBackground(PANEL_ALT, 20)
+        }
+        top.addView(badge)
+        card.addView(top)
+        card.addView(text(description, 13f, MUTED).apply {
+            setPadding(0, dp(8), 0, 0)
+        })
+        return card
+    }
+
+    private fun showHome() {
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(BG)
         }
 
-        val title = TextView(this).apply {
-            text = "Eaglercraft Launcher"
-            textSize = 26f
-            setTextColor(Color.WHITE)
+        val scroll = ScrollView(this)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(24))
+        }
+
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        brand.addView(text("E L A U N C H E R", 19f, TEXT, true))
+        brand.addView(text("JAVA EDITION · ANDROID", 10f, MUTED, true))
+        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(text("ARM64", 11f, ACCENT, true).apply {
+            setPadding(dp(11), dp(7), dp(11), dp(7))
+            background = panelBackground(PANEL, 20)
+        })
+        content.addView(header)
+
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(20))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF293C45.toInt(), 0xFF1A2835.toInt(), 0xFF202B3A.toInt())
+            ).apply { cornerRadius = dp(22).toFloat() }
+        }
+        hero.addView(text("YOUR NEXT\nBLOCK-BUILDING ADVENTURE", 22f, TEXT, true))
+        hero.addView(text(
+            "A native Rust-powered Minecraft 1.8.8 client project.",
+            13f, 0xFFD0D9E2.toInt()
+        ).apply { setPadding(0, dp(10), 0, dp(18)) })
+
+        val versionPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = panelBackground(0x553C5260, 14)
+        }
+        versionPanel.addView(text("SELECTED VERSION", 10f, MUTED, true))
+        versionPanel.addView(text("Minecraft 1.8.8", 18f, TEXT, true).apply {
+            setPadding(0, dp(4), 0, 0)
+        })
+        versionPanel.addView(text("Java Edition · Protocol 47 target", 11f, MUTED))
+        hero.addView(versionPanel)
+
+        val play = Button(this).apply {
+            text = "OPEN RENDERER PREVIEW"
+            textSize = 13f
+            setTextColor(0xFF142014.toInt())
+            isAllCaps = false
+            typeface = Typeface.DEFAULT_BOLD
+            background = panelBackground(ACCENT, 14)
+            setOnClickListener { showPreview() }
+        }
+        hero.addView(play, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, dp(52)
+        ).apply { topMargin = dp(16) })
+        content.addView(hero, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, -2
+        ).apply { topMargin = dp(22) })
+
+        content.addView(text("ENGINE FEATURES", 12f, MUTED, true).apply {
+            setPadding(dp(2), dp(24), 0, dp(10))
+        })
+        val gap = dp(10)
+        content.addView(sectionCard(
+            "Shader support",
+            "Planned shader-pack loader. The renderer currently uses built-in GLES 3.0 shaders; external shader packs are not supported yet.",
+            "IN DEVELOPMENT"
+        ), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = gap })
+        content.addView(sectionCard(
+            "Resource packs",
+            "Pack importing, selection and texture loading will be added after the engine asset pipeline.",
+            "PLANNED"
+        ), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = gap })
+        content.addView(sectionCard(
+            "Multiplayer",
+            "Separate connection layers are planned for standard Java servers and Eaglercraft gateways.",
+            "PLANNED"
+        ), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = gap })
+
+        content.addView(text("ENGINE STATUS", 12f, MUTED, true).apply {
+            setPadding(dp(2), dp(14), 0, dp(8))
+        })
+        content.addView(text(nativeEngineStatus(), 11f, ACCENT).apply {
+            setPadding(dp(14), dp(13), dp(14), dp(13))
+            background = panelBackground()
+        })
+        content.addView(text(
+            "ELauncher is an early development build. The preview is not playable Minecraft yet.",
+            11f, MUTED
+        ).apply {
             gravity = Gravity.CENTER
-        }
+            setPadding(dp(8), dp(18), dp(8), dp(4))
+        })
 
-        val detail = TextView(this).apply {
-            text = "Minecraft 1.8.8 · Rust GLES 3.0 renderer"
-            textSize = 14f
-            setTextColor(Color.LTGRAY)
+        scroll.addView(content)
+        page.addView(scroll)
+        setContentView(page)
+    }
+
+    private fun showPreview() {
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(10), dp(12), dp(12))
+            setBackgroundColor(BG)
+        }
+        val back = Button(this).apply {
+            text = "←  Back to ELauncher"
+            isAllCaps = false
+            setTextColor(TEXT)
+            background = panelBackground(PANEL)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, LinearLayout.LayoutParams(-1, dp(48)))
+        page.addView(text(
+            "Rust · OpenGL ES 3.0 · Renderer preview",
+            12f, MUTED
+        ).apply {
             gravity = Gravity.CENTER
-            setPadding(0, 8, 0, 8)
-        }
-
-        val status = TextView(this).apply {
-            text = nativeEngineStatus()
-            textSize = 12f
-            setTextColor(Color.rgb(150, 220, 160))
-            gravity = Gravity.CENTER
-            setPadding(4, 4, 4, 10)
-        }
-
+            setPadding(0, dp(8), 0, dp(8))
+        })
         glView = GLSurfaceView(this).apply {
             setEGLContextClientVersion(3)
             setRenderer(NativeRenderer())
             renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
         }
-
-        root.addView(title)
-        root.addView(detail)
-        root.addView(status)
-        root.addView(
-            glView,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                0,
-                1f
-            )
-        )
-        setContentView(root)
+        page.addView(glView, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(page)
     }
 
     override fun onResume() {
         super.onResume()
-        if (::glView.isInitialized) glView.onResume()
+        if (::glView.isInitialized && glView.parent != null) glView.onResume()
     }
 
     override fun onPause() {
-        if (::glView.isInitialized) glView.onPause()
+        if (::glView.isInitialized && glView.parent != null) glView.onPause()
         super.onPause()
     }
 
     private inner class NativeRenderer : GLSurfaceView.Renderer {
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
             if (!nativeInitRenderer()) {
-                Log.e("Eaglercraft", "Rust GLES renderer initialization failed")
+                Log.e("ELauncher", "Rust GLES renderer initialization failed")
+                runOnUiThread {
+                    Toast.makeText(this@MainActivity, "Renderer initialization failed", Toast.LENGTH_LONG).show()
+                }
             } else {
-                Log.i("Eaglercraft", "Rust GLES renderer initialized")
+                Log.i("ELauncher", "Rust GLES renderer initialized")
             }
         }
 
