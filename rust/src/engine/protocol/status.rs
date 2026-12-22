@@ -62,7 +62,7 @@ pub fn ping_server(address: &str, timeout: Duration) -> Result<String, String> {
     if packet_id != 0 {
         return Err(format!("Expected status response packet 0, received {}", packet_id));
     }
-    let (json_length, prefix_length) = decode_varint(payload)
+    let (json_length, prefix_length) = decode_varint(&payload)
         .map_err(str::to_string)?
         .ok_or_else(|| "Status response string length is incomplete".to_string())?;
     if json_length < 0 || json_length as usize > MAX_STATUS_BYTES {
