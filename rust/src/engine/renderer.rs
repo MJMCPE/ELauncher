@@ -263,6 +263,14 @@ pub fn camera_gesture(delta_x: f32, delta_y: f32, zoom_factor: f32) {
     }
 }
 
+pub fn reset_camera() {
+    unsafe {
+        FRAME = 0.55;
+        PITCH = -0.18;
+        ZOOM = 1.0;
+    }
+}
+
 pub fn render_frame() {
     unsafe {
         gl::Clear(gl::COLOR_BUFFER_BIT | gl::DEPTH_BUFFER_BIT);
