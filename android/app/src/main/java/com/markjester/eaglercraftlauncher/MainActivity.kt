@@ -8,6 +8,8 @@ import android.graphics.drawable.GradientDrawable
 import android.opengl.GLSurfaceView
 import android.util.Log
 import android.view.Gravity
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -37,6 +39,7 @@ class MainActivity : Activity() {
     private external fun nativeInitRenderer(): Boolean
     private external fun nativeResizeRenderer(width: Int, height: Int)
     private external fun nativeRenderFrame()
+    private external fun nativeCameraGesture(deltaX: Float, deltaY: Float, zoomFactor: Float)
     private external fun nativePingServer(address: String): String
 
     private val networkExecutor = Executors.newSingleThreadExecutor()
@@ -177,11 +180,15 @@ class MainActivity : Activity() {
             setPadding(dp(18), dp(14), dp(18), dp(14))
         }
 
+        val leftScroll = ScrollView(this).apply {
+            isFillViewport = false
+            isVerticalScrollBarEnabled = true
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        }
         val left = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(4), dp(4), dp(14), dp(4))
+            setPadding(dp(4), dp(4), dp(14), dp(12))
         }
-        val rightScroll = ScrollView(this)
         val right = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(4), dp(4), dp(4))
@@ -263,7 +270,7 @@ class MainActivity : Activity() {
             10f, MUTED
         ).apply { setPadding(0, dp(10), 0, 0) })
 
-        left.addView(hero, LinearLayout.LayoutParams(-1, 0, 1f).apply {
+        left.addView(hero, LinearLayout.LayoutParams(-1, -2).apply {
             topMargin = dp(18)
             bottomMargin = dp(12)
         })
@@ -310,8 +317,9 @@ class MainActivity : Activity() {
             setPadding(dp(4), dp(10), dp(4), 0)
         })
 
+        leftScroll.addView(left)
         rightScroll.addView(right)
-        page.addView(left, LinearLayout.LayoutParams(0, -1, 0.92f))
+        page.addView(leftScroll, LinearLayout.LayoutParams(0, -1, 0.92f))
         page.addView(rightScroll, LinearLayout.LayoutParams(0, -1, 1.08f))
         setContentView(page)
     }
@@ -560,6 +568,46 @@ class MainActivity : Activity() {
             setEGLContextClientVersion(3)
             setRenderer(NativeRenderer())
             renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
+        }
+        var previousX = 0f
+        var previousY = 0f
+        var dragging = false
+        val scaleDetector = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                val factor = detector.scaleFactor.coerceIn(0.85f, 1.18f)
+                glView.queueEvent { nativeCameraGesture(0f, 0f, factor) }
+                return true
+            }
+        })
+        glView.setOnTouchListener { _, event ->
+            scaleDetector.onTouchEvent(event)
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    previousX = event.x
+                    previousY = event.y
+                    dragging = true
+                    true
+                }
+                MotionEvent.ACTION_POINTER_DOWN -> {
+                    dragging = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (dragging && event.pointerCount == 1 && !scaleDetector.isInProgress) {
+                        val dx = event.x - previousX
+                        val dy = event.y - previousY
+                        glView.queueEvent { nativeCameraGesture(dx * 0.008f, dy * 0.008f, 1f) }
+                    }
+                    previousX = event.x
+                    previousY = event.y
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    dragging = false
+                    true
+                }
+                else -> true
+            }
         }
         page.addView(glView, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(page)
