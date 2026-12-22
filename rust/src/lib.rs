@@ -58,6 +58,14 @@ pub extern "system" fn Java_com_markjester_eaglercraftlauncher_MainActivity_nati
 
 
 #[no_mangle]
+pub extern "system" fn Java_com_markjester_eaglercraftlauncher_MainActivity_nativeResetCamera(
+    _env: JNIEnv,
+    _this: JObject,
+) {
+    engine::renderer::reset_camera();
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_markjester_eaglercraftlauncher_MainActivity_nativePingServer(
     mut env: JNIEnv,
     _this: JObject,
