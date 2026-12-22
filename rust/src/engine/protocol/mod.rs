@@ -3,6 +3,7 @@
 
 pub mod codec;
 pub mod java;
+pub mod status;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ProtocolInfo {
