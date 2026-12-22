@@ -14,6 +14,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
@@ -553,6 +554,7 @@ class MainActivity : Activity() {
     }
 
     private fun showPreview() {
+        val root = FrameLayout(this).apply { setBackgroundColor(BG) }
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(10), dp(12), dp(12))
@@ -563,16 +565,20 @@ class MainActivity : Activity() {
             isAllCaps = false
             setTextColor(TEXT)
             background = panelBackground(PANEL)
-            setOnClickListener { showHome() }
+            setOnClickListener {
+                leavePreviewFullscreen()
+                showHome()
+            }
         }
         page.addView(back, LinearLayout.LayoutParams(-1, dp(48)))
-        page.addView(text(
+        val subtitle = text(
             "Rust · OpenGL ES 3.0 · Renderer preview",
             12f, MUTED
         ).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(8), 0, dp(5))
-        })
+        }
+        page.addView(subtitle)
         val cameraControls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -646,7 +652,56 @@ class MainActivity : Activity() {
             }
         }
         page.addView(glView, LinearLayout.LayoutParams(-1, 0, 1f))
-        setContentView(page)
+        root.addView(page, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+        val fullscreenButton = cameraButton("⛶  FULLSCREEN") {
+            val enabled = fullscreenButtonTag(root) == false
+            setPreviewFullscreen(enabled, page, back, subtitle, cameraControls, it)
+        }
+        root.addView(fullscreenButton, FrameLayout.LayoutParams(
+            dp(150), dp(42), Gravity.TOP or Gravity.END
+        ).apply {
+            topMargin = dp(12)
+            rightMargin = dp(18)
+        })
+        setContentView(root)
+    }
+
+    private fun fullscreenButtonTag(root: FrameLayout): Boolean =
+        root.getTag(android.R.id.custom) as? Boolean ?: false
+
+    private fun setPreviewFullscreen(
+        enabled: Boolean,
+        page: LinearLayout,
+        back: View,
+        subtitle: View,
+        controls: View,
+        button: Button
+    ) {
+        page.setPadding(if (enabled) 0 else dp(12), if (enabled) 0 else dp(10),
+            if (enabled) 0 else dp(12), if (enabled) 0 else dp(12))
+        back.visibility = if (enabled) View.GONE else View.VISIBLE
+        subtitle.visibility = if (enabled) View.GONE else View.VISIBLE
+        controls.visibility = if (enabled) View.GONE else View.VISIBLE
+        button.text = if (enabled) "✕  EXIT FULLSCREEN" else "⛶  FULLSCREEN"
+        window.decorView.systemUiVisibility = if (enabled) {
+            (View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                or View.SYSTEM_UI_FLAG_FULLSCREEN
+                or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                or View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
+        } else {
+            View.SYSTEM_UI_FLAG_VISIBLE
+        }
+        val root = page.parent as? FrameLayout
+        root?.setTag(android.R.id.custom, enabled)
+    }
+
+    private fun leavePreviewFullscreen() {
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
     }
 
     override fun onResume() {
