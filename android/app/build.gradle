@@ -9,8 +9,8 @@ android {
         applicationId 'com.markjester.eaglercraftlauncher'
         minSdk 28
         targetSdk 35
-        versionCode 2
-        versionName '0.2.0'
+        versionCode 3
+        versionName '0.2.3'
     }
 }
 
@@ -66,5 +66,16 @@ android {
     }
     kotlinOptions {
         jvmTarget = '17'
+    }
+}
+
+
+android {
+    // The Rust engine is downloaded and loaded from app-private storage.
+    // Keep the launcher APK independent from the engine release package.
+    packaging {
+        jniLibs {
+            excludes += ["**/*.so"]
+        }
     }
 }
