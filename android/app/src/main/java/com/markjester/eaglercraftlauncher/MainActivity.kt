@@ -189,6 +189,11 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(4), dp(4), dp(14), dp(12))
         }
+        val rightScroll = ScrollView(this).apply {
+            isFillViewport = false
+            isVerticalScrollBarEnabled = true
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        }
         val right = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(4), dp(4), dp(4))
@@ -318,7 +323,10 @@ class MainActivity : Activity() {
         })
 
         leftScroll.addView(left)
-        rightScroll.addView(right)
+        rightScroll.addView(right, ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
         page.addView(leftScroll, LinearLayout.LayoutParams(0, -1, 0.92f))
         page.addView(rightScroll, LinearLayout.LayoutParams(0, -1, 1.08f))
         setContentView(page)
