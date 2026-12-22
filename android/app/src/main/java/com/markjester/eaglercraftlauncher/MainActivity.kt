@@ -98,127 +98,123 @@ class MainActivity : Activity() {
     }
 
     private fun showHome() {
+        // Landscape-first launcher: game selection on the left, tools on the right.
         val page = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(BG)
-        }
-
-        val scroll = ScrollView(this)
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(22), dp(20), dp(24))
-        }
-
-        val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(BG)
+            setPadding(dp(18), dp(14), dp(18), dp(14))
         }
+
+        val left = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(4), dp(4), dp(14), dp(4))
+        }
+        val rightScroll = ScrollView(this)
+        val right = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(4), dp(4), dp(4))
+        }
+
         val brand = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
-        brand.addView(text("E L A U N C H E R", 19f, TEXT, true))
-        brand.addView(text("JAVA EDITION · ANDROID", 10f, MUTED, true))
-        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(text("ARM64", 11f, ACCENT, true).apply {
-            setPadding(dp(11), dp(7), dp(11), dp(7))
-            background = panelBackground(PANEL, 20)
-        })
-        content.addView(header)
+        brand.addView(text("ELAUNCHER", 21f, TEXT, true))
+        brand.addView(text("RUST EDITION  /  ANDROID", 10f, 0xFFFFA45B.toInt(), true))
+        left.addView(brand)
 
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(22), dp(20), dp(20))
+            setPadding(dp(18), dp(18), dp(18), dp(18))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xFF293C45.toInt(), 0xFF1A2835.toInt(), 0xFF202B3A.toInt())
+                intArrayOf(0xFF3A2A24.toInt(), 0xFF202B35.toInt(), 0xFF19242D.toInt())
             ).apply { cornerRadius = dp(22).toFloat() }
         }
-        hero.addView(text("YOUR NEXT\nBLOCK-BUILDING ADVENTURE", 22f, TEXT, true))
+        hero.addView(text("BUILT IN RUST.", 22f, TEXT, true))
+        hero.addView(text("READY TO EXPLORE.", 22f, 0xFFFFA45B.toInt(), true))
         hero.addView(text(
-            "A native Rust-powered Minecraft 1.8.8 client project.",
-            13f, 0xFFD0D9E2.toInt()
-        ).apply { setPadding(0, dp(10), 0, dp(18)) })
+            "A native ARM64 game client project powered by Rust and OpenGL ES.",
+            12f, 0xFFD0D9E2.toInt()
+        ).apply { setPadding(0, dp(10), 0, dp(16)) })
 
         val versionPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(12), dp(14), dp(12))
+            setPadding(dp(13), dp(11), dp(13), dp(11))
             background = panelBackground(0x553C5260, 14)
         }
-        versionPanel.addView(text("SELECTED VERSION", 10f, MUTED, true))
+        versionPanel.addView(text("SELECTED CLIENT", 10f, MUTED, true))
         versionPanel.addView(text("Minecraft 1.8.8", 18f, TEXT, true).apply {
-            setPadding(0, dp(4), 0, 0)
+            setPadding(0, dp(3), 0, 0)
         })
-        versionPanel.addView(text("Java Edition · Protocol 47 target", 11f, MUTED))
+        versionPanel.addView(text("Java Edition  ·  Protocol 47 target", 10f, MUTED))
         hero.addView(versionPanel)
 
         val play = Button(this).apply {
-            text = "OPEN RENDERER PREVIEW"
+            text = "OPEN 3D PREVIEW"
             textSize = 13f
-            setTextColor(0xFF142014.toInt())
+            setTextColor(0xFF21170F.toInt())
             isAllCaps = false
             typeface = Typeface.DEFAULT_BOLD
-            background = panelBackground(ACCENT, 14)
+            background = panelBackground(0xFFFFA45B.toInt(), 14)
             setOnClickListener { showPreview() }
         }
-        hero.addView(play, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(52)
-        ).apply { topMargin = dp(16) })
-        content.addView(hero, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, -2
-        ).apply { topMargin = dp(22) })
-
-        content.addView(text("ENGINE FEATURES", 12f, MUTED, true).apply {
-            setPadding(dp(2), dp(24), 0, dp(10))
+        hero.addView(play, LinearLayout.LayoutParams(-1, dp(48)).apply {
+            topMargin = dp(13)
         })
-        val gap = dp(10)
-        content.addView(sectionCard(
+        left.addView(hero, LinearLayout.LayoutParams(-1, 0, 1f).apply {
+            topMargin = dp(18)
+            bottomMargin = dp(12)
+        })
+        left.addView(text("NATIVE CORE  •  ARM64  •  GLES 3.0", 10f, MUTED, true))
+        left.addView(text("Status: " + nativeEngineStatus(), 10f, 0xFFFFA45B.toInt()).apply {
+            setPadding(0, dp(6), 0, 0)
+        })
+
+        right.addView(text("LAUNCHER MODULES", 12f, MUTED, true).apply {
+            setPadding(dp(2), 0, 0, dp(10))
+        })
+        val gap = dp(9)
+        right.addView(sectionCard(
             "Graphics & shaders",
-            "Graphics options and the planned shader-pack manager. External shader packs are not active yet.",
-            "OPEN",
+            "OpenGL ES renderer, graphics settings and future shader-pack support.",
+            "IN DEV",
             { showInfoPage(
                 "Graphics & shaders",
-                "The current preview uses built-in OpenGL ES 3.0 shaders. External shader packs are not supported yet.\n\nPlanned work:\n• Shader-pack import and validation\n• Pack selection and enable/disable\n• Shader options and safe reload\n• Performance and compatibility checks",
-                "SHADER LOADER · PLANNED"
+                "The preview currently uses built-in OpenGL ES 3.0 shaders. External shader packs are not supported yet.\n\nPlanned Rust renderer work:\n• Shader-pack import and validation\n• Pack selection and enable/disable\n• Shader options and safe reload\n• Performance and compatibility checks",
+                "RUST RENDERER · IN DEVELOPMENT"
             ) }
-        ), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = gap })
-        content.addView(sectionCard(
+        ), LinearLayout.LayoutParams(-1, 0, 1f).apply { bottomMargin = gap })
+        right.addView(sectionCard(
             "Resource packs",
-            "Import and manage texture packs for the 1.8.8 asset pipeline.",
-            "OPEN",
+            "Texture assets and pack management for the 1.8.8 pipeline.",
+            "PLANNED",
             { showInfoPage(
                 "Resource packs",
                 "Resource-pack support is planned. The engine still needs asset loading, texture-atlas building and pack-priority rules.\n\nThe launcher will eventually let you import, enable, disable and remove packs.",
                 "ASSET PIPELINE · PLANNED"
             ) }
-        ), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = gap })
-        content.addView(sectionCard(
+        ), LinearLayout.LayoutParams(-1, 0, 1f).apply { bottomMargin = gap })
+        right.addView(sectionCard(
             "Versions & multiplayer",
-            "Choose the client target and connection type.",
-            "OPEN",
+            "Java servers and Eaglercraft-compatible gateway targets.",
+            "PLANNED",
             { showInfoPage(
                 "Versions & multiplayer",
                 "Selected target: Minecraft Java 1.8.8 (protocol 47).\n\nConnection targets:\n• Standard Java servers over TCP\n• Eaglercraft-compatible gateways over their own transport\n\nBoth connection adapters are still under development. No server login is implemented yet.",
                 "PROTOCOL LAYERS · PLANNED"
             ) }
-        ), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = gap })
-
-        content.addView(text("ENGINE STATUS", 12f, MUTED, true).apply {
-            setPadding(dp(2), dp(14), 0, dp(8))
-        })
-        content.addView(text(nativeEngineStatus(), 11f, ACCENT).apply {
-            setPadding(dp(14), dp(13), dp(14), dp(13))
-            background = panelBackground()
-        })
-        content.addView(text(
-            "ELauncher is an early development build. The preview is not playable Minecraft yet.",
-            11f, MUTED
+        ), LinearLayout.LayoutParams(-1, 0, 1f))
+        right.addView(text(
+            "EARLY DEVELOPMENT BUILD  ·  PREVIEW ONLY — NOT PLAYABLE MINECRAFT",
+            9f, MUTED
         ).apply {
             gravity = Gravity.CENTER
-            setPadding(dp(8), dp(18), dp(8), dp(4))
+            setPadding(dp(4), dp(10), dp(4), 0)
         })
 
-        scroll.addView(content)
-        page.addView(scroll)
+        rightScroll.addView(right)
+        page.addView(left, LinearLayout.LayoutParams(0, -1, 0.92f))
+        page.addView(rightScroll, LinearLayout.LayoutParams(0, -1, 1.08f))
         setContentView(page)
     }
 
