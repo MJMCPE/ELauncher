@@ -15,7 +15,11 @@ const MAX_STATUS_BYTES: usize = 1024 * 1024;
 /// and returns the raw JSON status response.
 pub fn ping_server(address: &str, timeout: Duration) -> Result<String, String> {
     let parsed = JavaServerAddress::parse(address).map_err(str::to_string)?;
-    let socket_address = format!("{}:{}", parsed.host, parsed.port);
+    let socket_address = if parsed.host.contains(':') {
+        format!("[{}]:{}", parsed.host, parsed.port)
+    } else {
+        format!("{}:{}", parsed.host, parsed.port)
+    };
     let addresses = socket_address
         .to_socket_addrs()
         .map_err(|error| format!("DNS lookup failed: {}", error))?
