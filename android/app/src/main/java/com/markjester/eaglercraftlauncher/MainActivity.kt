@@ -66,12 +66,16 @@ class MainActivity : Activity() {
     private fun sectionCard(
         heading: String,
         description: String,
-        tag: String
+        tag: String,
+        action: (() -> Unit)? = null
     ): View {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(14), dp(16), dp(14))
             background = panelBackground()
+            isClickable = action != null
+            isFocusable = action != null
+            setOnClickListener { action?.invoke() }
         }
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -168,19 +172,34 @@ class MainActivity : Activity() {
         })
         val gap = dp(10)
         content.addView(sectionCard(
-            "Shader support",
-            "Planned shader-pack loader. The renderer currently uses built-in GLES 3.0 shaders; external shader packs are not supported yet.",
-            "IN DEVELOPMENT"
+            "Graphics & shaders",
+            "Graphics options and the planned shader-pack manager. External shader packs are not active yet.",
+            "OPEN",
+            { showInfoPage(
+                "Graphics & shaders",
+                "The current preview uses built-in OpenGL ES 3.0 shaders. External shader packs are not supported yet.\n\nPlanned work:\n• Shader-pack import and validation\n• Pack selection and enable/disable\n• Shader options and safe reload\n• Performance and compatibility checks",
+                "SHADER LOADER · PLANNED"
+            ) }
         ), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = gap })
         content.addView(sectionCard(
             "Resource packs",
-            "Pack importing, selection and texture loading will be added after the engine asset pipeline.",
-            "PLANNED"
+            "Import and manage texture packs for the 1.8.8 asset pipeline.",
+            "OPEN",
+            { showInfoPage(
+                "Resource packs",
+                "Resource-pack support is planned. The engine still needs asset loading, texture-atlas building and pack-priority rules.\n\nThe launcher will eventually let you import, enable, disable and remove packs.",
+                "ASSET PIPELINE · PLANNED"
+            ) }
         ), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = gap })
         content.addView(sectionCard(
-            "Multiplayer",
-            "Separate connection layers are planned for standard Java servers and Eaglercraft gateways.",
-            "PLANNED"
+            "Versions & multiplayer",
+            "Choose the client target and connection type.",
+            "OPEN",
+            { showInfoPage(
+                "Versions & multiplayer",
+                "Selected target: Minecraft Java 1.8.8 (protocol 47).\n\nConnection targets:\n• Standard Java servers over TCP\n• Eaglercraft-compatible gateways over their own transport\n\nBoth connection adapters are still under development. No server login is implemented yet.",
+                "PROTOCOL LAYERS · PLANNED"
+            ) }
         ), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = gap })
 
         content.addView(text("ENGINE STATUS", 12f, MUTED, true).apply {
@@ -200,6 +219,40 @@ class MainActivity : Activity() {
 
         scroll.addView(content)
         page.addView(scroll)
+        setContentView(page)
+    }
+
+    private fun showInfoPage(title: String, details: String, status: String) {
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(20), dp(20), dp(20))
+            setBackgroundColor(BG)
+        }
+        val back = Button(this).apply {
+            text = "←  Back to ELauncher"
+            isAllCaps = false
+            setTextColor(TEXT)
+            background = panelBackground(PANEL)
+            setOnClickListener { showHome() }
+        }
+        page.addView(back, LinearLayout.LayoutParams(-1, dp(48)))
+        page.addView(text(title, 25f, TEXT, true).apply {
+            setPadding(0, dp(28), 0, dp(8))
+        })
+        page.addView(text(status, 11f, ACCENT, true).apply {
+            setPadding(0, 0, 0, dp(18))
+        })
+        page.addView(text(details, 14f, MUTED).apply {
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = panelBackground()
+            setLineSpacing(dp(5).toFloat(), 1.0f)
+        })
+        page.addView(text(
+            "This page is part of the launcher interface. Features marked planned are not implemented yet.",
+            11f, MUTED
+        ).apply {
+            setPadding(dp(4), dp(18), dp(4), 0)
+        })
         setContentView(page)
     }
 
