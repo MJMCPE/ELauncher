@@ -1,6 +1,7 @@
 //! Standard Minecraft Java Edition 1.8.8 protocol support.
 //! Multiplayer targets ordinary Java servers using protocol 47 over TCP.
 
+pub mod codec;
 pub mod java;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
