@@ -23,6 +23,35 @@ object EngineInstaller {
     private const val ASSET_NAME = "engine-android-arm64.zip"
     private const val LIBRARY_NAME = "libeaglercraft_android_native.so"
 
+    // Returns the newest published engine version after confirming the ZIP asset exists.
+    fun latestVersion(): String {
+        val releaseConnection = (URL(RELEASE_API).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 12000
+            readTimeout = 15000
+            setRequestProperty("Accept", "application/vnd.github+json")
+            setRequestProperty("User-Agent", "ELauncher-Android")
+        }
+        val releaseText = try {
+            if (releaseConnection.responseCode !in 200..299) {
+                throw IllegalStateException("GitHub update check returned HTTP ${releaseConnection.responseCode}")
+            }
+            releaseConnection.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            releaseConnection.disconnect()
+        }
+        val release = JSONObject(releaseText)
+        val assets = release.getJSONArray("assets")
+        var hasEngine = false
+        for (i in 0 until assets.length()) {
+            if (assets.getJSONObject(i).optString("name") == ASSET_NAME) {
+                hasEngine = true
+                break
+            }
+        }
+        if (!hasEngine) throw IllegalStateException("Latest release has no engine ZIP")
+        return release.optString("tag_name", "unknown").removePrefix("engine-")
+    }
+
     fun install(
         context: Context,
         onProgress: (Progress) -> Unit,
