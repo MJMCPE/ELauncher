@@ -87,7 +87,7 @@ class MainActivity : Activity() {
                 mainHandler.post {
                     latestEngineVersion = latest
                     updateAvailable = !engineLoaded ||
-                        (installedEngineVersion != "unknown" && latest != installedEngineVersion)
+                        installedEngineVersion == "unknown" || latest != installedEngineVersion
                     if (updateAvailable) {
                         downloadButton?.text = if (engineLoaded) "⬇  UPDATE ENGINE  ·  $latest" else "⬇  DOWNLOAD ENGINE  ·  $latest"
                         downloadButton?.isEnabled = true
@@ -347,7 +347,6 @@ class MainActivity : Activity() {
                 onSuccess = { library, version ->
                     mainHandler.post {
                         try {
-                            System.load(library.absolutePath)
                             val wasUpdating = engineLoaded
                             installedEngineVersion = version
                             latestEngineVersion = version
