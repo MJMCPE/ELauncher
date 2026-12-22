@@ -656,9 +656,16 @@ class MainActivity : Activity() {
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
         ))
-        val fullscreenButton = cameraButton("⛶  FULLSCREEN") {
-            val enabled = fullscreenButtonTag(root) == false
-            setPreviewFullscreen(enabled, page, back, subtitle, cameraControls, it)
+        val fullscreenButton = Button(this).apply {
+            text = "⛶  FULLSCREEN"
+            textSize = 12f
+            isAllCaps = false
+            setTextColor(TEXT)
+            background = panelBackground(PANEL, 12)
+        }
+        fullscreenButton.setOnClickListener {
+            val enabled = !fullscreenButtonTag(root)
+            setPreviewFullscreen(enabled, page, back, subtitle, cameraControls, fullscreenButton)
         }
         root.addView(fullscreenButton, FrameLayout.LayoutParams(
             dp(150), dp(42), Gravity.TOP or Gravity.END
