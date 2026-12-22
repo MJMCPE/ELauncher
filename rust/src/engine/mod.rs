@@ -1,4 +1,4 @@
-pub mod protocol;
+pub mod block;\npub mod player;\npub mod world;\npub mod protocol;
 pub mod renderer;
 pub mod version;
 
