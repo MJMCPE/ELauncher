@@ -252,7 +252,7 @@ class MainActivity : Activity() {
             setHintTextColor(MUTED)
             setTextColor(TEXT)
             textSize = 15f
-            singleLine = true
+            setSingleLine(true)
             setPadding(dp(14), dp(12), dp(14), dp(12))
             background = panelBackground(PANEL_ALT, 12)
         }
