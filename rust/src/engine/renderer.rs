@@ -106,8 +106,9 @@ fn build_texture_atlas() -> Vec<u8> {
             let base: [i16; 3] = match tile {
                 0 => [82, 164, 54],
                 1 => [126, 84, 49],
-                _ if y < 4 => [75, 151, 48],
-                _ => [126, 84, 49],
+                2 if y < 4 => [75, 151, 48],
+                2 => [126, 84, 49],
+                _ => [120, 120, 120],
             };
             let mut color = [0u8; 4];
             for channel in 0..3 {
@@ -302,7 +303,7 @@ pub fn set_texture_atlas_rgba(pixels: &[u8]) -> bool {
         if !READY || TEXTURE == 0 { return false; }
         gl::BindTexture(gl::TEXTURE_2D, TEXTURE);
         gl::PixelStorei(gl::UNPACK_ALIGNMENT, 1);
-        gl::TexImage2D(gl::TEXTURE_2D, 0, gl::RGBA as i32, 48, 16, 0, gl::RGBA, gl::UNSIGNED_BYTE, pixels.as_ptr() as *const c_void);
+        gl::TexImage2D(gl::TEXTURE_2D, 0, gl::RGBA as i32, 64, 16, 0, gl::RGBA, gl::UNSIGNED_BYTE, pixels.as_ptr() as *const c_void);
         gl::BindTexture(gl::TEXTURE_2D, 0);
         true
     }
