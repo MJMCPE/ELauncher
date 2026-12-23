@@ -56,3 +56,8 @@ Asset packages should be versioned independently from the APK and engine ZIP. Th
 ## Important current limitation
 
 The current Rust renderer still creates a tiny procedural grass/dirt atlas at runtime. It does not yet load the real Minecraft texture files. The 16×256×16 chunk storage and block registry are foundations only; there is not yet a complete chunk mesher, world generator, save format, or playable singleplayer mode.
+
+
+## First native atlas upload interface
+
+The Rust renderer accepts a 48x16 RGBA atlas through JNI. Android looks for `files/assets/1.8.8/terrain-atlas.rgba`. The file must contain exactly 3,072 bytes: three 16x16 RGBA tiles arranged horizontally in this order: grass top, dirt, grass side. Pixels are row-major RGBA bytes, with no PNG header or padding. If the file is absent or invalid, the renderer keeps its development placeholder. The upload runs on the OpenGL renderer thread after context initialization. This is the first asset-loading interface, not a complete resource-pack loader; PNG decoding, atlas generation, block-model parsing, and asset download/import UI remain future work.
