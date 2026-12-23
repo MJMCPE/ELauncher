@@ -19,9 +19,9 @@ static mut ASPECT: f32 = 1.0;
 // Vertex layout: position.xyz + atlas uv.
 fn push_quad(out: &mut Vec<f32>, points: [[f32; 3]; 4], tile: usize) {
     let order = [0usize, 1, 2, 0, 2, 3];
-    let inset = 0.5 / 48.0;
-    let u0 = tile as f32 / 3.0 + inset;
-    let u1 = (tile as f32 + 1.0) / 3.0 - inset;
+    let inset = 0.5 / 64.0;
+    let u0 = tile as f32 / 4.0 + inset;
+    let u1 = (tile as f32 + 1.0) / 4.0 - inset;
     let v0 = inset;
     let v1 = 1.0 - inset;
     let uv = [[u0,v0], [u0,v1], [u1,v1], [u1,v0]];
@@ -96,9 +96,9 @@ fn build_terrain() -> Vec<f32> {
 // Build a tiny pixel-art atlas at runtime: grass top, dirt, and grass side.
 // This is a development placeholder, not Mojang's original texture artwork.
 fn build_texture_atlas() -> Vec<u8> {
-    let mut pixels = vec![0u8; 48 * 16 * 4];
+    let mut pixels = vec![0u8; 64 * 16 * 4];
     for y in 0..16usize {
-        for x in 0..48usize {
+        for x in 0..64usize {
             let tile = x / 16;
             let local_x = x % 16;
             let seed = (local_x * 37 + y * 19 + tile * 53 + (local_x * y * 7)) % 17;
@@ -118,7 +118,7 @@ fn build_texture_atlas() -> Vec<u8> {
             } else {
                 color[3] = 255;
             }
-            let index = (y * 48 + x) * 4;
+            let index = (y * 64 + x) * 4;
             pixels[index..index + 4].copy_from_slice(&color);
         }
     }
@@ -173,7 +173,7 @@ pub fn initialize() -> bool {
         gl::TexParameteri(gl::TEXTURE_2D, gl::TEXTURE_WRAP_T, gl::CLAMP_TO_EDGE as i32);
         gl::PixelStorei(gl::UNPACK_ALIGNMENT, 1);
         gl::TexImage2D(
-            gl::TEXTURE_2D, 0, gl::RGBA as i32, 48, 16, 0,
+            gl::TEXTURE_2D, 0, gl::RGBA as i32, 64, 16, 0,
             gl::RGBA, gl::UNSIGNED_BYTE, atlas.as_ptr() as *const c_void
         );
 
@@ -297,7 +297,7 @@ pub fn render_frame() {
 /// Replace the development atlas with a validated 48x16 RGBA texture atlas.
 /// The OpenGL context must be current on the calling thread.
 pub fn set_texture_atlas_rgba(pixels: &[u8]) -> bool {
-    if pixels.len() != 48 * 16 * 4 { return false; }
+    if pixels.len() != 64 * 16 * 4 { return false; }
     unsafe {
         if !READY || TEXTURE == 0 { return false; }
         gl::BindTexture(gl::TEXTURE_2D, TEXTURE);
