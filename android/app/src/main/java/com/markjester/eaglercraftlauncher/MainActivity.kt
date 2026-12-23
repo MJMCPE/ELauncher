@@ -502,6 +502,36 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
         }
+        val widgetsFile = java.io.File(assetRoot, "gui/widgets.png")
+        val widgetTexture = if (widgetsFile.isFile) {
+            try { android.graphics.BitmapFactory.decodeFile(widgetsFile.absolutePath) }
+            catch (error: Exception) {
+                Log.w("ELauncher", "Could not decode widgets texture", error)
+                null
+            }
+        } else null
+
+        fun buttonTextureBackground(disabled: Boolean): android.graphics.drawable.Drawable? {
+            val source = widgetTexture ?: return null
+            if (source.width < 200 || source.height < 106) return null
+            fun stateDrawable(row: Int): android.graphics.drawable.Drawable {
+                val crop = android.graphics.Bitmap.createBitmap(source, 0, row, 200, 20)
+                return android.graphics.drawable.BitmapDrawable(resources, crop).apply {
+                    gravity = android.view.Gravity.FILL
+                    isFilterBitmap = false
+                }
+            }
+            val states = android.graphics.drawable.StateListDrawable()
+            if (disabled) {
+                states.addState(intArrayOf(), stateDrawable(86))
+            } else {
+                states.addState(intArrayOf(android.R.attr.state_pressed), stateDrawable(66))
+                states.addState(intArrayOf(android.R.attr.state_focused), stateDrawable(66))
+                states.addState(intArrayOf(), stateDrawable(46))
+            }
+            return states
+        }
+
         fun classicButton(label: String, enabled: Boolean = true, action: () -> Unit): Button {
             return Button(this).apply {
                 text = label
@@ -512,7 +542,7 @@ class MainActivity : Activity() {
                 setPadding(dp(8), 0, dp(8), 0)
                 setTextColor(if (enabled) 0xFFFFFFFF.toInt() else 0xFFAAAAAA.toInt())
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-                background = GradientDrawable(
+                background = buttonTextureBackground(!enabled) ?: GradientDrawable(
                     GradientDrawable.Orientation.TOP_BOTTOM,
                     intArrayOf(0xFF858585.toInt(), 0xFF555555.toInt())
                 ).apply {
