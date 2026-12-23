@@ -7,7 +7,7 @@ on:
       engine_version:
         description: "Engine version"
         required: true
-        default: "0.3.1"
+        default: "0.3.2"
       create_release:
         description: "Create a GitHub Release"
         required: true
