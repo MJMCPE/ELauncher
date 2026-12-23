@@ -293,3 +293,18 @@ pub fn render_frame() {
         gl::DisableVertexAttribArray(1);
     }
 }
+
+
+/// Replace the development atlas with a validated 48x16 RGBA texture atlas.
+/// The OpenGL context must be current on the calling thread.
+pub fn set_texture_atlas_rgba(pixels: &[u8]) -> bool {
+    if pixels.len() != 48 * 16 * 4 { return false; }
+    unsafe {
+        if !READY || TEXTURE == 0 { return false; }
+        gl::BindTexture(gl::TEXTURE_2D, TEXTURE);
+        gl::PixelStorei(gl::UNPACK_ALIGNMENT, 1);
+        gl::TexImage2D(gl::TEXTURE_2D, 0, gl::RGBA as i32, 48, 16, 0, gl::RGBA, gl::UNSIGNED_BYTE, pixels.as_ptr() as *const c_void);
+        gl::BindTexture(gl::TEXTURE_2D, 0);
+        true
+    }
+}
