@@ -10,7 +10,7 @@ ELauncher is an experimental native Android launcher and Rust game-client projec
 - 16×256×16 chunk-column block storage.
 - Deterministic development terrain generator with grass, dirt and stone blocks.
 - Exposed-face chunk mesh generation.
-- External 48×16 RGBA development texture atlas upload.
+- External 64×16 RGBA texture atlas import (grass top, dirt, grass side, stone).
 - Java 1.8.8 server status ping over TCP.
 
 **This is not yet a playable Minecraft client.** The current terrain generator is a development test generator, not vanilla world generation. Multiplayer status ping is not a gameplay connection. Original Minecraft assets must be supplied by the user from a legitimate game installation; this repository does not distribute Mojang assets.
