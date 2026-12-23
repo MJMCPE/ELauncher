@@ -7,7 +7,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.opengl.GLSurfaceView
 import android.util.Log
-import android.view.Gravity
+import android.content.Intent\nimport android.view.Gravity
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
@@ -33,7 +33,7 @@ class MainActivity : Activity() {
         private const val PANEL_ALT = 0xFF222E3C.toInt()
         private const val TEXT = 0xFFF3F6FA.toInt()
         private const val MUTED = 0xFFAAB6C5.toInt()
-        private const val ACCENT = 0xFF9BD36A.toInt()
+        private const val ACCENT = 0xFF9BD36A.toInt()\n        private const val REQUEST_IMPORT_ATLAS = 4201
     }
 
     private external fun nativeEngineStatus(): String
@@ -287,6 +287,15 @@ class MainActivity : Activity() {
         left.addView(text("Status: " + if (engineLoaded) nativeEngineStatus() else "Engine not installed", 10f, 0xFFFFA45B.toInt()).apply {
             setPadding(0, dp(6), 0, 0)
         })
+
+        left.addView(Button(this).apply {
+            text = "IMPORT 1.8.8 TEXTURE ATLAS"
+            isAllCaps = false
+            textSize = 12f
+            setTextColor(TEXT)
+            background = panelBackground(PANEL_ALT, 12)
+            setOnClickListener { importTextureAtlas() }
+        }, LinearLayout.LayoutParams(-1, dp(42)).apply { topMargin = dp(10) })
 
         right.addView(text("LAUNCHER MODULES", 12f, MUTED, true).apply {
             setPadding(dp(2), 0, 0, dp(10))
@@ -667,6 +676,37 @@ class MainActivity : Activity() {
         setContentView(page)
     }
 
+    private fun importTextureAtlas() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/octet-stream"
+        }
+        try {
+            startActivityForResult(intent, REQUEST_IMPORT_ATLAS)
+        } catch (error: Exception) {
+            Toast.makeText(this, "Could not open file picker", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    @Deprecated("Uses the compatible Android activity result API")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_IMPORT_ATLAS || resultCode != RESULT_OK || data?.data == null) return
+        try {
+            val bytes = contentResolver.openInputStream(data.data!!)?.use { it.readBytes() }
+                ?: throw IllegalStateException("Selected file could not be read")
+            if (bytes.size != 64 * 16 * 4) {
+                throw IllegalArgumentException("Expected a 64x16 RGBA atlas (4,096 bytes)")
+            }
+            val target = java.io.File(filesDir, "assets/1.8.8/terrain-atlas.rgba")
+            target.parentFile?.mkdirs()
+            target.writeBytes(bytes)
+            Toast.makeText(this, "1.8.8 textures imported. Open Renderer Preview again.", Toast.LENGTH_LONG).show()
+        } catch (error: Exception) {
+            Toast.makeText(this, "Texture import failed: ${error.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun showPreview() {
         val root = FrameLayout(this).apply { setBackgroundColor(BG) }
         val page = LinearLayout(this).apply {
@@ -846,7 +886,7 @@ class MainActivity : Activity() {
                         if (nativeSetTextureAtlas(atlasFile.readBytes())) {
                             Log.i("ELauncher", "Loaded external 1.8.8 terrain texture atlas")
                         } else {
-                            Log.w("ELauncher", "Texture atlas rejected: expected 48x16 RGBA (3072 bytes)")
+                            Log.w("ELauncher", "Texture atlas rejected: expected 64x16 RGBA (4096 bytes)")
                         }
                     } catch (error: Exception) {
                         Log.e("ELauncher", "Could not load external terrain atlas", error)
