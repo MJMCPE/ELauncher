@@ -425,62 +425,114 @@ class MainActivity : Activity() {
     }
 
     private fun showMinecraftMenu() {
-        val root = LinearLayout(this).apply {
+        // Classic Java 1.8-style menu layout, adapted for ELauncher.
+        val root = FrameLayout(this).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF526B55.toInt(), 0xFF344C42.toInt(), 0xFF1D2B2A.toInt())
+            )
+        }
+        val shade = View(this).apply {
+            setBackgroundColor(0x660B1212)
+        }
+        root.addView(shade, FrameLayout.LayoutParams(-1, -1))
+
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(24), dp(16), dp(24), dp(16))
-            setBackgroundColor(0xFF202B35.toInt())
+            setPadding(dp(18), dp(12), dp(18), dp(12))
         }
-        root.addView(text("MINECRAFT", 34f, TEXT, true).apply {
+        val logo = text("MINECRAFT", 38f, 0xFFF0F0F0.toInt(), true).apply {
             gravity = Gravity.CENTER
-            setShadowLayer(dp(3).toFloat(), 2f, 2f, Color.BLACK)
-        })
-        root.addView(text("JAVA EDITION 1.8.8  ·  RUST EDITION", 11f, 0xFFFFA45B.toInt(), true).apply {
+            letterSpacing = 0.015f
+            setShadowLayer(dp(4).toFloat(), dp(3).toFloat(), dp(4).toFloat(), Color.BLACK)
+        }
+        content.addView(logo, LinearLayout.LayoutParams(-1, -2))
+        content.addView(text("JAVA EDITION 1.8.8  ·  RUST EDITION", 10f, 0xFFFFD34F.toInt(), true).apply {
             gravity = Gravity.CENTER
-            setPadding(0, dp(3), 0, dp(18))
+            setShadowLayer(dp(2).toFloat(), 1f, 1f, Color.BLACK)
+            setPadding(0, dp(2), 0, dp(12))
         })
+
+        val menuWidth = dp(390)
         val buttons = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
         }
-        fun menuButton(label: String, enabled: Boolean = true, action: () -> Unit) {
-            val button = Button(this).apply {
+        fun classicButton(label: String, enabled: Boolean = true, action: () -> Unit): Button {
+            return Button(this).apply {
                 text = label
                 isAllCaps = false
                 textSize = 15f
-                setTextColor(TEXT)
-                background = panelBackground(PANEL, 8)
+                setTextColor(if (enabled) 0xFFF4F4F4.toInt() else 0xFF999999.toInt())
+                typeface = Typeface.DEFAULT
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(0xFF777777.toInt(), 0xFF555555.toInt())
+                ).apply {
+                    cornerRadius = dp(2).toFloat()
+                    setStroke(dp(2), 0xFF252525.toInt())
+                }
                 isEnabled = enabled
-                alpha = if (enabled) 1f else 0.45f
+                alpha = if (enabled) 1f else 0.55f
                 setOnClickListener { action() }
             }
-            buttons.addView(button, LinearLayout.LayoutParams(dp(290), dp(46)).apply {
-                bottomMargin = dp(7)
-            })
         }
-        menuButton("Singleplayer") {
+        fun addWide(label: String, enabled: Boolean = true, action: () -> Unit) {
+            buttons.addView(classicButton(label, enabled, action),
+                LinearLayout.LayoutParams(menuWidth, dp(44)).apply { bottomMargin = dp(7) })
+        }
+        addWide("Singleplayer") {
             showInfoPage(
                 "Singleplayer",
-                "The singleplayer menu is being prepared. The Rust engine now has the first block registry, 16×256×16 chunk storage and player movement state.\n\nNext: world generation, chunk meshing, collision and save files.",
-                "WORLD ENGINE · IN DEVELOPMENT"
+                "The singleplayer world screen is the next milestone. World generation, chunk meshing, collision and save files are still being implemented.",
+                "SINGLEPLAYER · IN DEVELOPMENT"
             )
         }
-        menuButton("Multiplayer") { showMultiplayerPage() }
-        menuButton("Minecraft Realms", false) {}
-        menuButton("Options...") {
+        addWide("Multiplayer") { showMultiplayerPage() }
+        addWide("Minecraft Realms", false) {}
+
+        val bottomButtons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        bottomButtons.addView(classicButton("Options...", true) {
             showInfoPage(
                 "Options",
                 "Controls, video settings, sound, language and resource-pack settings will be added as the game systems are implemented.",
-                "SETTINGS · PLANNED"
+                "SETTINGS · IN DEVELOPMENT"
             )
-        }
-        menuButton("Renderer Preview") { showPreview() }
-        menuButton("Quit Game") { finish() }
-        root.addView(buttons)
-        root.addView(text("Not an official Mojang product · Development build", 10f, MUTED).apply {
+        }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) })
+        bottomButtons.addView(classicButton("Quit Game", true) {
+            finish()
+        }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(4) })
+        buttons.addView(bottomButtons, LinearLayout.LayoutParams(menuWidth, dp(44)))
+        content.addView(buttons)
+
+        content.addView(text("Rust-powered development build!", 13f, 0xFFFFE45C.toInt(), true).apply {
             gravity = Gravity.CENTER
-            setPadding(0, dp(12), 0, 0)
+            rotation = -7f
+            setShadowLayer(dp(2).toFloat(), 1f, 1f, Color.BLACK)
+            setPadding(0, dp(10), 0, dp(3))
         })
+        content.addView(text("Renderer Preview", 10f, 0xFFD7D7D7.toInt()).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, 0)
+            setOnClickListener { showPreview() }
+        })
+        root.addView(content, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
+
+        val footer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(5), dp(10), dp(5))
+        }
+        footer.addView(text("Minecraft 1.8.8 · ELauncher 0.3.0", 10f, 0xFFE8E8E8.toInt(), true),
+            LinearLayout.LayoutParams(0, -2, 1f))
+        footer.addView(text("Not affiliated with Mojang or Microsoft", 9f, 0xFFD0D0D0.toInt()).apply {
+            gravity = Gravity.END
+        })
+        root.addView(footer, FrameLayout.LayoutParams(-1, dp(30), Gravity.BOTTOM))
         setContentView(root)
     }
 
