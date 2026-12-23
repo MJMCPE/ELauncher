@@ -7,7 +7,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.opengl.GLSurfaceView
 import android.util.Log
-import android.content.Intent\nimport android.view.Gravity
+import android.content.Intent
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
