@@ -34,7 +34,8 @@ class MainActivity : Activity() {
         private const val PANEL_ALT = 0xFF222E3C.toInt()
         private const val TEXT = 0xFFF3F6FA.toInt()
         private const val MUTED = 0xFFAAB6C5.toInt()
-        private const val ACCENT = 0xFF9BD36A.toInt()\n        private const val REQUEST_IMPORT_ATLAS = 4201
+        private const val ACCENT = 0xFF9BD36A.toInt()
+        private const val REQUEST_IMPORT_ATLAS = 4201
     }
 
     private external fun nativeEngineStatus(): String
