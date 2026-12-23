@@ -19,11 +19,12 @@ static mut ASPECT: f32 = 1.0;
 // Vertex layout: position.xyz + atlas uv.
 fn push_quad(out: &mut Vec<f32>, points: [[f32; 3]; 4], tile: usize) {
     let order = [0usize, 1, 2, 0, 2, 3];
-    let inset = 0.5 / 64.0;
-    let u0 = tile as f32 / 4.0 + inset;
-    let u1 = (tile as f32 + 1.0) / 4.0 - inset;
-    let v0 = inset;
-    let v1 = 1.0 - inset;
+    let inset_u = 0.5 / 64.0;
+    let inset_v = 0.5 / 16.0;
+    let u0 = tile as f32 / 4.0 + inset_u;
+    let u1 = (tile as f32 + 1.0) / 4.0 - inset_u;
+    let v0 = inset_v;
+    let v1 = 1.0 - inset_v;
     let uv = [[u0,v0], [u0,v1], [u1,v1], [u1,v0]];
     for index in order {
         out.extend_from_slice(&points[index]);
@@ -81,7 +82,7 @@ fn build_terrain() -> Vec<f32> {
                             BlockId::Grass if face_kind == 0 => 0,
                             BlockId::Grass => 2,
                             BlockId::Dirt => 1,
-                            BlockId::Stone => 1,
+                            BlockId::Stone => 3,
                             _ => 1,
                         };
                         push_quad(&mut vertices, points, tile);
