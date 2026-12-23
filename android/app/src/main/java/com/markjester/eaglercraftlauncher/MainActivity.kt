@@ -291,7 +291,7 @@ class MainActivity : Activity() {
         })
 
         left.addView(Button(this).apply {
-            text = "IMPORT 1.8.8 TEXTURE ATLAS"
+            text = "IMPORT 1.8.8 JAR / RESOURCE ZIP"
             isAllCaps = false
             textSize = 12f
             setTextColor(TEXT)
@@ -439,13 +439,23 @@ class MainActivity : Activity() {
     private fun showMinecraftMenu() {
         // Classic Java 1.8 menu composition. The panorama/logo are still placeholders
         // until the user imports a legitimate 1.8.8 client resource pack.
-        val root = FrameLayout(this).apply {
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xFF7898B5.toInt(), 0xFF49677D.toInt(), 0xFF283B4B.toInt())
-            )
+        val root = FrameLayout(this).apply { setBackgroundColor(0xFF263746.toInt()) }
+        val assetRoot = java.io.File(filesDir, "assets/1.8.8")
+        val panoramaFile = java.io.File(assetRoot, "gui/title/background/panorama_0.png")
+        if (panoramaFile.isFile) {
+            try {
+                val panorama = android.graphics.BitmapFactory.decodeFile(panoramaFile.absolutePath)
+                if (panorama != null) {
+                    root.addView(ImageView(this).apply {
+                        setImageBitmap(panorama)
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                    }, FrameLayout.LayoutParams(-1, -1))
+                }
+            } catch (error: Exception) {
+                Log.w("ELauncher", "Could not decode imported panorama", error)
+            }
         }
-        val darkOverlay = View(this).apply { setBackgroundColor(0x55000000) }
+        val darkOverlay = View(this).apply { setBackgroundColor(0x66000000) }
         root.addView(darkOverlay, FrameLayout.LayoutParams(-1, -1))
 
         val content = LinearLayout(this).apply {
@@ -456,12 +466,29 @@ class MainActivity : Activity() {
         val topSpace = View(this)
         content.addView(topSpace, LinearLayout.LayoutParams(1, 0, 0.8f))
 
-        val logo = text("MINECRAFT", 43f, 0xFFF5F5F5.toInt(), true).apply {
-            gravity = Gravity.CENTER
-            letterSpacing = -0.035f
-            setShadowLayer(dp(5).toFloat(), dp(3).toFloat(), dp(4).toFloat(), Color.BLACK)
+        val logoFile = java.io.File(assetRoot, "gui/title/minecraft.png")
+        if (logoFile.isFile) {
+            try {
+                val logoBitmap = android.graphics.BitmapFactory.decodeFile(logoFile.absolutePath)
+                if (logoBitmap != null) {
+                    content.addView(ImageView(this).apply {
+                        setImageBitmap(logoBitmap)
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        adjustViewBounds = true
+                        setPadding(dp(12), 0, dp(12), 0)
+                    }, LinearLayout.LayoutParams(-1, dp(92)))
+                }
+            } catch (error: Exception) {
+                Log.w("ELauncher", "Could not decode imported Minecraft logo", error)
+            }
+        } else {
+            val logo = text("MINECRAFT", 43f, 0xFFF5F5F5.toInt(), true).apply {
+                gravity = Gravity.CENTER
+                letterSpacing = -0.035f
+                setShadowLayer(dp(5).toFloat(), dp(3).toFloat(), dp(4).toFloat(), Color.BLACK)
+            }
+            content.addView(logo, LinearLayout.LayoutParams(-1, -2))
         }
-        content.addView(logo, LinearLayout.LayoutParams(-1, -2))
         content.addView(text("JAVA EDITION", 11f, 0xFFE6E6E6.toInt(), true).apply {
             gravity = Gravity.CENTER
             letterSpacing = 0.20f
@@ -698,15 +725,47 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != REQUEST_IMPORT_ATLAS || resultCode != RESULT_OK || data?.data == null) return
         try {
-            val bytes = contentResolver.openInputStream(data.data!!)?.use { it.readBytes() }
+            val input = contentResolver.openInputStream(data.data!!)
                 ?: throw IllegalStateException("Selected file could not be read")
-            if (bytes.size != 64 * 16 * 4) {
-                throw IllegalArgumentException("Expected a 64x16 RGBA atlas (4,096 bytes)")
+            val bytes = input.use { it.readBytes() }
+            if (bytes.size == 64 * 16 * 4) {
+                val target = java.io.File(filesDir, "assets/1.8.8/terrain-atlas.rgba")
+                target.parentFile?.mkdirs()
+                target.writeBytes(bytes)
+                Toast.makeText(this, "Terrain atlas imported.", Toast.LENGTH_LONG).show()
+                return
             }
-            val target = java.io.File(filesDir, "assets/1.8.8/terrain-atlas.rgba")
-            target.parentFile?.mkdirs()
-            target.writeBytes(bytes)
-            Toast.makeText(this, "1.8.8 textures imported. Open Renderer Preview again.", Toast.LENGTH_LONG).show()
+            val root = java.io.File(filesDir, "assets/1.8.8")
+            root.mkdirs()
+            var imported = 0
+            val wanted = setOf(
+                "assets/minecraft/textures/gui/title/minecraft.png",
+                "assets/minecraft/textures/gui/title/background/panorama_0.png",
+                "assets/minecraft/textures/gui/title/background/panorama_1.png",
+                "assets/minecraft/textures/gui/title/background/panorama_2.png",
+                "assets/minecraft/textures/gui/title/background/panorama_3.png",
+                "assets/minecraft/textures/gui/title/background/panorama_4.png",
+                "assets/minecraft/textures/gui/title/background/panorama_5.png",
+                "assets/minecraft/textures/gui/widgets.png"
+            )
+            java.util.zip.ZipInputStream(bytes.inputStream()).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    val name = entry.name.replace('\\\\', '/')
+                    if (!entry.isDirectory && wanted.contains(name)) {
+                        val relative = name.removePrefix("assets/minecraft/textures/")
+                        val output = java.io.File(root, relative)
+                        output.parentFile?.mkdirs()
+                        output.outputStream().use { out -> zip.copyTo(out) }
+                        imported++
+                    }
+                    zip.closeEntry()
+                }
+            }
+            if (imported == 0) {
+                throw IllegalArgumentException("No Java 1.8.x menu textures found. Select the original 1.8.8 JAR or a resource ZIP.")
+            }
+            Toast.makeText(this, "Imported $imported Minecraft menu texture files.", Toast.LENGTH_LONG).show()
         } catch (error: Exception) {
             Toast.makeText(this, "Texture import failed: ${error.message}", Toast.LENGTH_LONG).show()
         }
