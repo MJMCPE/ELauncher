@@ -782,7 +782,7 @@ class MainActivity : Activity() {
             java.util.zip.ZipInputStream(bytes.inputStream()).use { zip ->
                 while (true) {
                     val entry = zip.nextEntry ?: break
-                    val name = entry.name.replace('\\\\', '/')
+                    val name = entry.name.replace('\\', ')
                     if (!entry.isDirectory && wanted.contains(name)) {
                         val relative = name.removePrefix("assets/minecraft/textures/")
                         val output = java.io.File(root, relative)
