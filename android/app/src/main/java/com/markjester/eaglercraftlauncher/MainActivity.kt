@@ -437,36 +437,39 @@ class MainActivity : Activity() {
     }
 
     private fun showMinecraftMenu() {
-        // Classic Java 1.8-style menu layout, adapted for ELauncher.
+        // Classic Java 1.8 menu composition. The panorama/logo are still placeholders
+        // until the user imports a legitimate 1.8.8 client resource pack.
         val root = FrameLayout(this).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xFF526B55.toInt(), 0xFF344C42.toInt(), 0xFF1D2B2A.toInt())
+                intArrayOf(0xFF7898B5.toInt(), 0xFF49677D.toInt(), 0xFF283B4B.toInt())
             )
         }
-        val shade = View(this).apply {
-            setBackgroundColor(0x660B1212)
-        }
-        root.addView(shade, FrameLayout.LayoutParams(-1, -1))
+        val darkOverlay = View(this).apply { setBackgroundColor(0x55000000) }
+        root.addView(darkOverlay, FrameLayout.LayoutParams(-1, -1))
 
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(18), dp(12), dp(18), dp(12))
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(18), dp(12), dp(18), dp(38))
         }
-        val logo = text("MINECRAFT", 38f, 0xFFF0F0F0.toInt(), true).apply {
+        val topSpace = View(this)
+        content.addView(topSpace, LinearLayout.LayoutParams(1, 0, 0.8f))
+
+        val logo = text("MINECRAFT", 43f, 0xFFF5F5F5.toInt(), true).apply {
             gravity = Gravity.CENTER
-            letterSpacing = 0.015f
-            setShadowLayer(dp(4).toFloat(), dp(3).toFloat(), dp(4).toFloat(), Color.BLACK)
+            letterSpacing = -0.035f
+            setShadowLayer(dp(5).toFloat(), dp(3).toFloat(), dp(4).toFloat(), Color.BLACK)
         }
         content.addView(logo, LinearLayout.LayoutParams(-1, -2))
-        content.addView(text("JAVA EDITION 1.8.8  ·  RUST EDITION", 10f, 0xFFFFD34F.toInt(), true).apply {
+        content.addView(text("JAVA EDITION", 11f, 0xFFE6E6E6.toInt(), true).apply {
             gravity = Gravity.CENTER
+            letterSpacing = 0.20f
             setShadowLayer(dp(2).toFloat(), 1f, 1f, Color.BLACK)
-            setPadding(0, dp(2), 0, dp(12))
+            setPadding(0, dp(2), 0, dp(13))
         })
 
-        val menuWidth = dp(390)
+        val menuWidth = dp(420)
         val buttons = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -475,15 +478,18 @@ class MainActivity : Activity() {
             return Button(this).apply {
                 text = label
                 isAllCaps = false
-                textSize = 15f
-                setTextColor(if (enabled) 0xFFF4F4F4.toInt() else 0xFF999999.toInt())
-                typeface = Typeface.DEFAULT
+                textSize = 14f
+                minHeight = 0
+                minimumHeight = 0
+                setPadding(dp(8), 0, dp(8), 0)
+                setTextColor(if (enabled) 0xFFFFFFFF.toInt() else 0xFFAAAAAA.toInt())
+                typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 background = GradientDrawable(
                     GradientDrawable.Orientation.TOP_BOTTOM,
-                    intArrayOf(0xFF777777.toInt(), 0xFF555555.toInt())
+                    intArrayOf(0xFF858585.toInt(), 0xFF555555.toInt())
                 ).apply {
-                    cornerRadius = dp(2).toFloat()
-                    setStroke(dp(2), 0xFF252525.toInt())
+                    cornerRadius = dp(1).toFloat()
+                    setStroke(dp(2), 0xFF242424.toInt())
                 }
                 isEnabled = enabled
                 alpha = if (enabled) 1f else 0.55f
@@ -492,12 +498,12 @@ class MainActivity : Activity() {
         }
         fun addWide(label: String, enabled: Boolean = true, action: () -> Unit) {
             buttons.addView(classicButton(label, enabled, action),
-                LinearLayout.LayoutParams(menuWidth, dp(44)).apply { bottomMargin = dp(7) })
+                LinearLayout.LayoutParams(menuWidth, dp(42)).apply { bottomMargin = dp(6) })
         }
         addWide("Singleplayer") {
             showInfoPage(
                 "Singleplayer",
-                "The singleplayer world screen is the next milestone. World generation, chunk meshing, collision and save files are still being implemented.",
+                "Singleplayer is not playable yet. World generation, collision, block interaction and world saving are still being implemented.",
                 "SINGLEPLAYER · IN DEVELOPMENT"
             )
         }
@@ -512,39 +518,36 @@ class MainActivity : Activity() {
             showInfoPage(
                 "Options",
                 "Controls, video settings, sound, language and resource-pack settings will be added as the game systems are implemented.",
-                "SETTINGS · IN DEVELOPMENT"
+                "OPTIONS"
             )
-        }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { rightMargin = dp(4) })
+        }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(3) })
         bottomButtons.addView(classicButton("Quit Game", true) {
             finish()
-        }, LinearLayout.LayoutParams(0, dp(44), 1f).apply { leftMargin = dp(4) })
-        buttons.addView(bottomButtons, LinearLayout.LayoutParams(menuWidth, dp(44)))
+        }, LinearLayout.LayoutParams(0, dp(42), 1f).apply { leftMargin = dp(3) })
+        buttons.addView(bottomButtons, LinearLayout.LayoutParams(menuWidth, dp(42)))
         content.addView(buttons)
 
-        content.addView(text("Rust-powered development build!", 13f, 0xFFFFE45C.toInt(), true).apply {
+        content.addView(text("Rust Edition · Development build", 11f, 0xFFFFFF55.toInt(), true).apply {
             gravity = Gravity.CENTER
             rotation = -7f
             setShadowLayer(dp(2).toFloat(), 1f, 1f, Color.BLACK)
-            setPadding(0, dp(10), 0, dp(3))
+            setPadding(0, dp(10), 0, dp(2))
         })
-        content.addView(text("Renderer Preview", 10f, 0xFFD7D7D7.toInt()).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, 0)
-            setOnClickListener { showPreview() }
-        })
+        val bottomSpace = View(this)
+        content.addView(bottomSpace, LinearLayout.LayoutParams(1, 0, 0.8f))
         root.addView(content, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
 
         val footer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), dp(5), dp(10), dp(5))
+            setPadding(dp(10), dp(4), dp(10), dp(4))
         }
-        footer.addView(text("Minecraft 1.8.8 · ELauncher 0.3.0", 10f, 0xFFE8E8E8.toInt(), true),
+        footer.addView(text("Minecraft 1.8.8", 10f, 0xFFFFFFFF.toInt(), true),
             LinearLayout.LayoutParams(0, -2, 1f))
-        footer.addView(text("Not affiliated with Mojang or Microsoft", 9f, 0xFFD0D0D0.toInt()).apply {
+        footer.addView(text("Copyright Mojang AB. Do not distribute.", 9f, 0xFFEAEAEA.toInt()).apply {
             gravity = Gravity.END
         })
-        root.addView(footer, FrameLayout.LayoutParams(-1, dp(30), Gravity.BOTTOM))
+        root.addView(footer, FrameLayout.LayoutParams(-1, dp(28), Gravity.BOTTOM))
         setContentView(root)
     }
 
