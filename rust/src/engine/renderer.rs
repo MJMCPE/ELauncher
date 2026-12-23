@@ -31,61 +31,60 @@ fn push_quad(out: &mut Vec<f32>, points: [[f32; 3]; 4], tile: usize) {
     }
 }
 
-fn terrain_height(x: i32, z: i32) -> i32 {
-    let wave = ((x as f32 * 0.52).sin() * 1.2
-        + (z as f32 * 0.41).cos() * 1.0
-        + ((x * 3 + z * 5) % 4) as f32 * 0.22).round() as i32;
-    (3 + wave).clamp(1, 5)
-}
-
 fn build_terrain() -> Vec<f32> {
-    const SIZE: i32 = 16;
+    use crate::engine::block::BlockId;
+    use crate::engine::world::{generate_test_chunk, CHUNK_WIDTH, WORLD_HEIGHT};
+
     const BLOCK: f32 = 0.8;
+    let chunk = generate_test_chunk(0, 0);
     let mut vertices = Vec::new();
 
-    for z in 0..SIZE {
-        for x in 0..SIZE {
-            let h = terrain_height(x, z);
-            let x0 = (x as f32 - SIZE as f32 * 0.5) * BLOCK;
-            let x1 = x0 + BLOCK;
-            let z0 = (z as f32 - SIZE as f32 * 0.5) * BLOCK;
-            let z1 = z0 + BLOCK;
-            let top = h as f32 * BLOCK;
-            push_quad(&mut vertices, [
-                [x0,top,z0], [x0,top,z1], [x1,top,z1], [x1,top,z0]
-            ], 0);
-
-            let neighbors = [
-                (x - 1, z, [[x0,0.0,z0],[x0,0.0,z1],[x0,top,z1],[x0,top,z0]]),
-                (x + 1, z, [[x1,0.0,z1],[x1,0.0,z0],[x1,top,z0],[x1,top,z1]]),
-                (x, z - 1, [[x1,0.0,z0],[x0,0.0,z0],[x0,top,z0],[x1,top,z0]]),
-                (x, z + 1, [[x0,0.0,z1],[x1,0.0,z1],[x1,top,z1],[x0,top,z1]]),
-            ];
-
-            for (nx, nz, face) in neighbors {
-                let neighbor = if nx < 0 || nz < 0 || nx >= SIZE || nz >= SIZE {
-                    0
-                } else {
-                    terrain_height(nx, nz)
+    for y in 0..WORLD_HEIGHT {
+        for z in 0..CHUNK_WIDTH {
+            for x in 0..CHUNK_WIDTH {
+                let block = match chunk.get(x, y, z) {
+                    Some(BlockId::Air) | None => continue,
+                    Some(value) => value,
                 };
-                if neighbor < h {
-                    let low = neighbor as f32 * BLOCK;
-                    let grass_depth = BLOCK * 0.22;
-                    let grass_bottom = (top - grass_depth).max(low);
-                    let mut grass = face;
-                    grass[0][1] = grass_bottom;
-                    grass[1][1] = grass_bottom;
-                    grass[2][1] = top;
-                    grass[3][1] = top;
-                    push_quad(&mut vertices, grass, 2);
-
-                    if grass_bottom > low {
-                        let mut dirt = face;
-                        dirt[0][1] = low;
-                        dirt[1][1] = low;
-                        dirt[2][1] = grass_bottom;
-                        dirt[3][1] = grass_bottom;
-                        push_quad(&mut vertices, dirt, 1);
+                let x0 = (x as f32 - CHUNK_WIDTH as f32 * 0.5) * BLOCK;
+                let x1 = x0 + BLOCK;
+                let y0 = y as f32 * BLOCK;
+                let y1 = y0 + BLOCK;
+                let z0 = (z as f32 - CHUNK_WIDTH as f32 * 0.5) * BLOCK;
+                let z1 = z0 + BLOCK;
+                let faces = [
+                    (0usize, x as isize, y as isize + 1, z as isize,
+                        [[x0,y1,z0],[x0,y1,z1],[x1,y1,z1],[x1,y1,z0]]),
+                    (1usize, x as isize, y as isize - 1, z as isize,
+                        [[x0,y0,z1],[x0,y0,z0],[x1,y0,z0],[x1,y0,z1]]),
+                    (2usize, x as isize - 1, y as isize, z as isize,
+                        [[x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0]]),
+                    (2usize, x as isize + 1, y as isize, z as isize,
+                        [[x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1]]),
+                    (2usize, x as isize, y as isize, z as isize - 1,
+                        [[x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0]]),
+                    (2usize, x as isize, y as isize, z as isize + 1,
+                        [[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]]),
+                ];
+                for (face_kind, nx, ny, nz, points) in faces {
+                    let neighbor_solid = if nx < 0 || ny < 0 || nz < 0
+                        || nx >= CHUNK_WIDTH as isize
+                        || ny >= WORLD_HEIGHT as isize
+                        || nz >= CHUNK_WIDTH as isize {
+                        false
+                    } else {
+                        chunk.get(nx as usize, ny as usize, nz as usize)
+                            .map(|b| b.is_solid()).unwrap_or(false)
+                    };
+                    if !neighbor_solid {
+                        let tile = match block {
+                            BlockId::Grass if face_kind == 0 => 0,
+                            BlockId::Grass => 2,
+                            BlockId::Dirt => 1,
+                            BlockId::Stone => 1,
+                            _ => 1,
+                        };
+                        push_quad(&mut vertices, points, tile);
                     }
                 }
             }
