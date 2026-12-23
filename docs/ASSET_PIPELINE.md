@@ -55,7 +55,7 @@ Asset packages should be versioned independently from the APK and engine ZIP. Th
 
 ## Important current limitation
 
-The current Rust renderer still creates a tiny procedural grass/dirt atlas at runtime. It does not yet load the real Minecraft texture files. The 16×256×16 chunk storage, a deterministic development terrain generator, and exposed-face mesh generation are implemented. This is not vanilla terrain generation and is not playable singleplayer yet.
+The Rust renderer has a four-tile placeholder atlas for fallback, and can load an imported 1.8.8 RGBA atlas from app-private storage. The importer accepts the exact 64×16 RGBA format documented below; it does not yet decode PNGs or parse complete resource packs. The 16×256×16 chunk storage, a deterministic development terrain generator, and exposed-face mesh generation are implemented. This is not vanilla terrain generation and is not playable singleplayer yet.
 
 
 ## First native atlas upload interface
