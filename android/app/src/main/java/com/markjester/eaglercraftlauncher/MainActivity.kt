@@ -681,7 +681,7 @@ class MainActivity : Activity() {
     private fun importTextureAtlas() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "application/octet-stream"
+            type = "*/*"
         }
         try {
             startActivityForResult(intent, REQUEST_IMPORT_ATLAS)
