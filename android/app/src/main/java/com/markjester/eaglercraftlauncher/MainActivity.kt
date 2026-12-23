@@ -40,6 +40,7 @@ class MainActivity : Activity() {
     private external fun nativeInitRenderer(): Boolean
     private external fun nativeResizeRenderer(width: Int, height: Int)
     private external fun nativeRenderFrame()
+    private external fun nativeSetTextureAtlas(pixels: ByteArray): Boolean
     private external fun nativeCameraGesture(deltaX: Float, deltaY: Float, zoomFactor: Float)
     private external fun nativeResetCamera()
     private external fun nativePingServer(address: String): String
@@ -839,6 +840,20 @@ class MainActivity : Activity() {
                 }
             } else {
                 Log.i("ELauncher", "Rust GLES renderer initialized")
+                val atlasFile = java.io.File(filesDir, "assets/1.8.8/terrain-atlas.rgba")
+                if (atlasFile.isFile) {
+                    try {
+                        if (nativeSetTextureAtlas(atlasFile.readBytes())) {
+                            Log.i("ELauncher", "Loaded external 1.8.8 terrain texture atlas")
+                        } else {
+                            Log.w("ELauncher", "Texture atlas rejected: expected 48x16 RGBA (3072 bytes)")
+                        }
+                    } catch (error: Exception) {
+                        Log.e("ELauncher", "Could not load external terrain atlas", error)
+                    }
+                } else {
+                    Log.i("ELauncher", "No external 1.8.8 atlas installed; using development placeholder")
+                }
             }
         }
 
