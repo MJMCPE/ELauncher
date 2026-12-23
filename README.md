@@ -23,8 +23,8 @@ The APK contains the launcher. The Rust shared library is packaged separately in
 
 ## Development roadmap
 
-1. Import legitimate 1.8.8 textures and generate a runtime atlas.
-2. Add chunk meshing across chunk boundaries and block-face texture selection.
+1. Import the supplied 1.8.8 RGBA atlas; add PNG decoding and automatic atlas generation.
+2. Add chunk meshing across chunk boundaries and expand block-face texture mappings.
 3. Add first-person camera, touch controls, collision and block interaction.
 4. Add world persistence and vanilla-compatible terrain generation.
 5. Implement protocol-47 gameplay networking.
